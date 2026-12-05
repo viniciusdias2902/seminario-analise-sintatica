@@ -1,0 +1,359 @@
+% Parte 3: seção 4.4 (Análise sintática descendente), p. 138-148.
+
+\abreparte{3}{Análise sintática descendente}{4.4}{138 a 148}{\apresentatres}{%
+\topico{Visão geral da análise descendente}
+\topico{Descida recursiva e retrocesso}
+\topico{Os conjuntos FIRST e FOLLOW}
+\topico{Gramáticas LL(1) e a tabela preditiva}
+\topico{Analisador preditivo não recursivo}
+\topico{Recuperação de erros}}
+
+% ---------------------------------------------------------------------------
+% Figura 4.12 (análise descendente para id + id * id), com a gramática (4.2).
+\begin{frame}[fragile]{Análise sintática descendente}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  n/.style={inner sep=1.5pt,font=\footnotesize},
+  o/.style={font=\fontsize{5.5}{6}\selectfont\bfseries,text=white,fill=acento,circle,inner sep=.7pt,minimum size=2.6mm}]
+% #1 nome, #2 x, #3 y, #4 rótulo, #5 ordem
+\newcommand{\no}[5]{\node[n] (#1) at (#2,#3) {#4}; \node[o,anchor=east] at ([xshift=-.2mm]#1.west) {#5};}
+\newcommand{\fo}[4]{\node[n] (#1) at (#2,#3) {#4};}
+% Um passo por expansão (derivação mais à esquerda): cada \onslide mostra os filhos criados.
+\newcommand{\lgc}[2]{\draw[cinza,line width=.6pt] (#1)--(#2);}
+\no{E}{4.3}{0}{$E$}{1}
+\onslide<2->
+\no{T}{1.9}{-.85}{$T$}{2} \no{E1}{6.4}{-.85}{$E'$}{5} \lgc{E}{T} \lgc{E}{E1}
+\onslide<3->
+\no{F}{1.2}{-1.7}{$F$}{3} \no{T1}{2.6}{-1.7}{$T'$}{4} \lgc{T}{F} \lgc{T}{T1}
+\onslide<4->
+\fo{i1}{1.2}{-2.55}{$\id$} \lgc{F}{i1}
+\onslide<5->
+\fo{v1}{2.6}{-2.55}{$\vazio$} \lgc{T1}{v1}
+\onslide<6->
+\fo{p}{4.5}{-1.7}{$+$} \no{T2}{6.2}{-1.7}{$T$}{6} \no{E2}{8.4}{-1.7}{$E'$}{11} \lgc{E1}{p} \lgc{E1}{T2} \lgc{E1}{E2}
+\onslide<7->
+\no{F2}{5.4}{-2.55}{$F$}{7} \no{T3}{7.0}{-2.55}{$T'$}{8} \lgc{T2}{F2} \lgc{T2}{T3}
+\onslide<8->
+\fo{i2}{5.4}{-3.4}{$\id$} \lgc{F2}{i2}
+\onslide<9->
+\fo{m}{6.2}{-3.4}{$*$} \no{F3}{7.0}{-3.4}{$F$}{9} \no{T4}{7.9}{-3.4}{$T'$}{10} \lgc{T3}{m} \lgc{T3}{F3} \lgc{T3}{T4}
+\onslide<10->
+\fo{i3}{7.0}{-4.25}{$\id$} \lgc{F3}{i3}
+\onslide<11->
+\fo{v2}{7.9}{-4.25}{$\vazio$} \lgc{T4}{v2}
+\onslide<12->
+\fo{v3}{8.4}{-2.55}{$\vazio$} \lgc{E2}{v3}
+\onslide<1->
+% produção usada em cada passo
+\newcommand{\pu}[2]{\only<#1>{\node[painel,font=\footnotesize] at (0,-4.6) {\textcolor{vermelho}{$\blacktriangleright$}\enspace #2};}}
+\pu{1}{começa pela raiz $E$}
+\pu{2}{$E \pra TE'$} \pu{3}{$T \pra FT'$} \pu{4}{$F \pra \id$} \pu{5}{$T' \pra \vazio$}
+\pu{6}{$E' \pra +TE'$} \pu{7}{$T \pra FT'$} \pu{8}{$F \pra \id$} \pu{9}{$T' \pra *FT'$}
+\pu{10}{$F \pra \id$} \pu{11}{$T' \pra \vazio$} \pu{12}{$E' \pra \vazio$}
+\node[painel,font=\scriptsize,text=cinza] at (0,.2) {entrada: $\id + \id * \id$\\gramática $G_2$};
+\node[painel,font=\scriptsize,text=cinza] at (0,-3.6) {círculos: ordem em que os\\nós são expandidos};
+
+\node[painel,text width=4.6cm] at (9.6,.2) {\rot{Como funciona}\\[.8mm]
+  {\scriptsize Começa só com a raiz $E$. A cada passo, expande o não-terminal \textbf{mais à esquerda} com uma de suas produções.}\\[2.5mm]
+  \rot{Equivale a}\\[.8mm]
+  {\scriptsize uma derivação mais à esquerda da entrada.}\\[2.5mm]
+  \rot{Escolha da produção}\\[.8mm]
+  {\scriptsize Qual produção usar em cada nó? O analisador decide olhando o próximo \textit{token} da entrada (o \textit{lookahead}).}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.13 (procedimento típico para um não-terminal) e exemplo com E'.
+\begin{frame}[fragile]{Análise de descida recursiva}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.5\textwidth}
+\rot{Forma geral}
+\vspace{1mm}
+\begin{lstlisting}[morekeywords={[3]A,Xi}]
+void A() {
+  escolha uma produção de A:  A -> X1 X2 ... Xk;
+  for (i = 1 até k) {
+    if (Xi é um não-terminal)
+      chama o procedimento Xi();
+    else if (Xi é igual ao token de entrada)
+      avança a entrada para o próximo token;
+    else
+      /* ocorreu um erro */;
+  }
+}
+\end{lstlisting}
+\vspace{2mm}
+{\scriptsize\color{cinza}A análise começa chamando o procedimento do símbolo inicial.}
+\end{column}
+\begin{column}{.46\textwidth}
+\rot{Exemplo: $E' \pra +\,T\,E' \mid \vazio$}
+\vspace{1mm}
+\begin{lstlisting}[morekeywords={[3]Elinha,casa,T,erro,proximoToken}]
+void Elinha() {
+  if (lookahead == '+') {  // E' -> + T E'
+    casa('+');
+    T();
+    Elinha();
+  }
+  // senão: E' -> vazio, não faz nada
+}
+
+void casa(int t) {
+  if (lookahead == t) lookahead = proximoToken();
+  else erro();
+}
+\end{lstlisting}
+\vspace{2mm}
+{\scriptsize\color{cinza}A escolha usa só o \textit{lookahead}: analisador \textbf{preditivo}.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Exemplo 4.29 e Figura 4.14 (passos na análise descendente com retrocesso).
+
+
+% ---------------------------------------------------------------------------
+% Seção 4.4.2 (regras de FIRST) e Exemplo 4.30.
+\begin{frame}<3>[fragile]{Descida recursiva com retrocesso}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel] at (0,.55) {\rot{Gramática}\enspace $S \pra c\,A\,d$\qquad $A \pra a\,b \mid a$\qquad\rot{Entrada}\enspace $w = cad$};
+% #1 x, #2 título, #3 legenda
+\newcommand{\quadro}[3]{\node[font=\scriptsize\bfseries,text=acento,anchor=west,inner sep=0pt] at (#1,-.35) {#2};
+  \node[font=\scriptsize,anchor=north west,inner sep=0pt,text width=4.1cm,align=left] at (#1,-3.5) {#3};}
+\newcommand{\fita}[3]{% x, posição do ponteiro (0..3), cor
+  \foreach \t [count=\i from 0] in {c,a,d} {\draw[cinza] (#1+\i*.5,-3.25) rectangle ++(.5,.42); \node[font=\ttfamily\scriptsize] at (#1+\i*.5+.25,-3.04) {\t};}
+  \draw[-{Stealth[length=1.6mm]},#3,line width=.9pt] (#1+#2*.5+.25,-2.5)--(#1+#2*.5+.25,-2.8);}
+\quadro{0}{1. Expande $S$ e casa $c$}{O ponteiro avança para $a$. O próximo nó a expandir é $A$.}
+\begin{scope}[shift={(1.6,-.8)}]
+\node (S) at (0,0) {$S$}; \node[text=cverde] (c) at (-.8,-.9) {$c$}; \node (A) at (0,-.9) {$A$}; \node (d) at (.8,-.9) {$d$};
+\draw[cinza] (S)--(c) (S)--(A) (S)--(d);
+\end{scope}
+\fita{2.4}{1}{acento}
+\onslide<2->
+\draw[seta] (4.2,-1.7)--(4.7,-1.7);
+\quadro{4.85}{2. Tenta $A \pra a\,b$}{$a$ casa, mas $b$ não casa com $d$. \textcolor{vermelho}{\textbf{Falha}: desfaz a escolha e volta o ponteiro para $a$.}}
+\begin{scope}[shift={(6.45,-.8)}]
+\node (S) at (0,0) {$S$}; \node[text=cverde] (c) at (-.8,-.9) {$c$}; \node (A) at (0,-.9) {$A$}; \node (d) at (.8,-.9) {$d$};
+\node[text=cverde] (a) at (-.35,-1.8) {$a$}; \node[text=vermelho] (b) at (.35,-1.8) {$\boldsymbol{b}$};
+\draw[cinza] (S)--(c) (S)--(A) (S)--(d) (A)--(a) (A)--(b);
+\end{scope}
+\fita{7.25}{2}{vermelho}
+\onslide<3->
+\draw[seta] (9.05,-1.7)--(9.55,-1.7);
+\quadro{9.7}{3. Tenta $A \pra a$}{$a$ casa; depois $d$ casa com $d$. A entrada acabou: \textcolor{cverde}{\textbf{sucesso}}.}
+\begin{scope}[shift={(11.3,-.8)}]
+\node (S) at (0,0) {$S$}; \node[text=cverde] (c) at (-.8,-.9) {$c$}; \node (A) at (0,-.9) {$A$}; \node[text=cverde] (d) at (.8,-.9) {$d$};
+\node[text=cverde] (a) at (0,-1.8) {$a$};
+\draw[cinza] (S)--(c) (S)--(A) (S)--(d) (A)--(a);
+\end{scope}
+\fita{12.1}{3}{cverde}
+\onslide<1->
+\end{tikzpicture}
+
+\vspace{1mm}
+\legenda{Retrocesso é caro e raramente é necessário para analisar linguagens de programação.}
+\end{frame}
+
+\begin{frame}[fragile]{Os conjuntos FIRST e FOLLOW}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.5\textwidth}
+\rot{FIRST($\alpha$)}\enspace{\scriptsize terminais que iniciam as cadeias derivadas de $\alpha$}
+
+\vspace{1mm}
+{\scriptsize
+\textbf{1.} Se $X$ é terminal: FIRST($X$) $= \{X\}$.\\[.8mm]
+\textbf{2.} Se $X \pra Y_1 Y_2 \cdots Y_k$: entra FIRST($Y_1$) sem $\vazio$; se $Y_1$ deriva $\vazio$, entra também FIRST($Y_2$), e assim por diante.\\[.8mm]
+\textbf{3.} Se $X \pra \vazio$, ou todos os $Y_i$ derivam $\vazio$: entra $\vazio$.\par}
+
+\vspace{3mm}
+\rot{FOLLOW($A$)}\enspace{\scriptsize terminais que aparecem logo à direita de $A$}
+
+\vspace{1mm}
+{\scriptsize
+\textbf{1.} \$ entra em FOLLOW($S$), o símbolo inicial.\\[.8mm]
+\textbf{2.} Se $A \pra \alpha B \beta$: FIRST($\beta$), sem $\vazio$, entra em FOLLOW($B$).\\[.8mm]
+\textbf{3.} Se $A \pra \alpha B$, ou $A \pra \alpha B \beta$ com $\beta \stackrel{*}{\Pra} \vazio$: FOLLOW($A$) entra em FOLLOW($B$).\par}
+\end{column}
+\begin{column}{.45\textwidth}
+\rot{Na gramática $G_2$}
+
+\vspace{.5mm}
+{\fontsize{7}{8.4}\selectfont\color{cinza}$E \pra TE'$\enspace $E' \pra +TE' \mid \vazio$\enspace $T \pra FT'$\\$T' \pra *FT' \mid \vazio$\enspace $F \pra (E) \mid \id$\par}
+
+\vspace{2mm}
+{\footnotesize\renewcommand{\arraystretch}{1.25}\arrayrulecolor{cinzaclaro}
+\begin{tabular}{>{\bfseries\color{acento}}c|l|l}
+\rowcolor{cinzaclaro!55} & \textbf{FIRST} & \textbf{FOLLOW}\\\hline
+$E$ & $\{\,(,\ \id\,\}$ & \uncover<2->{$\{\,),\ \$\,\}$}\\\hline
+$E'$ & $\{\,+,\ \vazio\,\}$ & \uncover<2->{$\{\,),\ \$\,\}$}\\\hline
+$T$ & $\{\,(,\ \id\,\}$ & \uncover<2->{$\{\,+,\ ),\ \$\,\}$}\\\hline
+$T'$ & $\{\,*,\ \vazio\,\}$ & \uncover<2->{$\{\,+,\ ),\ \$\,\}$}\\\hline
+$F$ & $\{\,(,\ \id\,\}$ & \uncover<2->{$\{\,+,\ *,\ ),\ \$\,\}$}\\
+\end{tabular}}
+
+\vspace{2mm}
+{\scriptsize\color{cinza}FIRST: $T$ copia de $F$, e $E$ copia de $T$.\\[.8mm]
+\uncover<2->{FOLLOW($T$): $+$ de FIRST($E'$), mais FOLLOW($E$).}\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.4.3 (definição de LL(1)).
+\begin{frame}[fragile]{Gramáticas LL(1)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\letra}[3]{\node[cheia,minimum width=1.25cm,minimum height=1.25cm,font=\LARGE\bfseries] at (#1,-.55) {#2};
+  \node[anchor=west,text width=2.75cm,align=left,font=\scriptsize,inner sep=0pt] at (#1+.8,-.55) {#3};}
+\letra{.65}{L}{lê a entrada da esquerda para a direita (\textit{left to right})}
+\letra{5.4}{L}{produz uma derivação mais à esquerda (\textit{leftmost})}
+\letra{10.15}{1}{olha um símbolo à frente para decidir (\textit{lookahead})}
+
+\node[painel,text width=7.4cm] at (0,-1.7) {\rot{Condição: para cada par de alternativas $A \pra \alpha \mid \beta$}\\[1.2mm]
+  {\scriptsize\textbf{1.} FIRST($\alpha$) e FIRST($\beta$) não têm terminal em comum.\\[.8mm]
+  \textbf{2.} No máximo uma das duas deriva $\vazio$.\\[.8mm]
+  \textbf{3.} Se $\beta \stackrel{*}{\Pra} \vazio$, FIRST($\alpha$) e FOLLOW($A$) não têm terminal em comum (e o mesmo trocando $\alpha$ e $\beta$).}};
+\node[nota,text width=5.6cm,anchor=north west] at (8.3,-1.7) {{\bfseries\color{acento}Na prática}\\[.5mm]
+  {\scriptsize Com um só \textit{token} de \textit{lookahead}, sempre existe no máximo uma produção possível.}};
+\node[nota,text width=5.6cm,anchor=north west,fill=vermelho!10] at (8.3,-3.2) {{\bfseries\color{vermelho}Nunca são LL(1)}\\[.5mm]
+  {\scriptsize Gramáticas recursivas à esquerda e gramáticas ambíguas. Por isso as transformações da Parte 2.}};
+\node[painel,text width=7.4cm,font=\scriptsize,text=cinza] at (0,-4.35) {Exemplo: em $E' \pra +TE' \mid \vazio$, FIRST($+TE'$) $= \{+\}$ e FOLLOW($E'$) $= \{),\$\}$ são disjuntos. A gramática $G_2$ é LL(1).};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Algoritmo 4.31 e Figura 4.17 (tabela M para a gramática (4.2)).
+\begin{frame}[fragile]{Construção da tabela de análise preditiva}
+\framesubtitle{\partenome}
+\centering
+{\scriptsize
+\begin{tikzpicture}
+\node[nota,text width=6.5cm,anchor=north west] at (0,0) {{\bfseries\color{acento}Regra 1}\enspace Para cada produção $A \pra \alpha$ e cada terminal $a$ em FIRST($\alpha$): coloque $A \pra \alpha$ em $M[A, a]$.};
+\onslide<2->
+\node[nota,text width=6.5cm,anchor=north west,fill=claranja!22] at (7.3,0) {{\bfseries\color{claranja!70!black}Regra 2}\enspace Se $\vazio$ está em FIRST($\alpha$): coloque $A \pra \alpha$ em $M[A, b]$ para cada $b$ em FOLLOW($A$).};
+\onslide<1->
+\end{tikzpicture}}
+
+\vspace{2.5mm}
+{\footnotesize\renewcommand{\arraystretch}{1.3}\arrayrulecolor{cinzaclaro}
+\newcommand{\rd}[1]{\only<2->{\cellcolor{claranja!22}}\uncover<2->{#1}}
+\begin{tabular}{>{\bfseries\color{acento}}c|c|c|c|c|c|c}
+\rowcolor{cinzaclaro!55}\multicolumn{1}{c|}{} & \multicolumn{6}{c}{\textbf{Símbolo de entrada}}\\
+\rowcolor{cinzaclaro!55}\textcolor{tinta}{Não-terminal} & $\id$ & $+$ & $*$ & $($ & $)$ & \$\\\hline
+$E$ & $E \pra TE'$ & & & $E \pra TE'$ & & \\\hline
+$E'$ & & $E' \pra +TE'$ & & & \rd{$E' \pra \vazio$} & \rd{$E' \pra \vazio$}\\\hline
+$T$ & $T \pra FT'$ & & & $T \pra FT'$ & & \\\hline
+$T'$ & & \rd{$T' \pra \vazio$} & $T' \pra *FT'$ & & \rd{$T' \pra \vazio$} & \rd{$T' \pra \vazio$}\\\hline
+$F$ & $F \pra \id$ & & & $F \pra (E)$ & & \\
+\end{tabular}}
+
+\vspace{2.5mm}
+\legenda{Células vazias são erros de sintaxe. Em uma gramática LL(1), nenhuma célula recebe duas produções.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.19 (modelo de um analisador preditivo dirigido por tabela) e Algoritmo 4.34.
+\begin{frame}[fragile]{Analisador preditivo não recursivo}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% fita de entrada
+\foreach \t [count=\i from 0] in {\id,+,\id,*,\id,\$} {\draw[cinza] (2.6+\i*.62,0) rectangle ++(.62,.55); \node[font=\scriptsize] at (2.6+\i*.62+.31,.275) {$\t$};}
+\node[anchor=east,font=\scriptsize,text=cinza] at (2.5,.275) {entrada};
+% pilha
+\foreach \t [count=\i from 0] in {T,E',\$} {\draw[cinza] (0,-1.55-\i*.55) rectangle ++(.8,.55); \node[font=\scriptsize] at (.4,-1.275-\i*.55) {$\t$};}
+\node[font=\scriptsize,text=cinza,anchor=south] at (.4,-.95) {pilha};
+\node[font=\tiny,text=cinza,anchor=east] at (-.05,-1.275) {topo};
+% programa e tabela
+\node[cheia,text width=2.6cm,minimum height=1.0cm] (prog) at (3.85,-1.55) {\textbf{Programa de análise preditiva}};
+\node[caixa,text width=2.6cm,minimum height=.8cm] (tab) at (3.85,-3.4) {Tabela de análise $M$};
+\draw[seta] (prog.north)--++(0,.55) -| (2.91,-.02);
+\draw[seta] (prog.west)--(.85,-1.275);
+\draw[seta] (prog)--(tab);
+\draw[seta] (prog.east)--node[above,font=\scriptsize,text=cinza]{saída}++(1.0,0);
+\node[font=\scriptsize,text=cinza,anchor=north west,inner sep=0pt,text width=5.4cm,align=left] at (0,-4.15) {O programa é sempre o mesmo. O que muda de uma linguagem para outra é só a tabela $M$.};
+
+\draw[cinzaclaro,line width=.8pt] (7.0,.6)--(7.0,-5.0);
+\node[painel] at (7.4,.55) {\rot{A cada passo:} {\scriptsize $X$ é o topo da pilha, $a$ é o \textit{token} atual}};
+\newcommand{\caso}[4]{\node[nota,text width=6.4cm,anchor=north west,fill=#4] at (7.4,#1) {{\bfseries #2}\\[.3mm]{\scriptsize #3}};}
+\caso{-.1}{$X = a$ (terminal igual à entrada)}{Desempilha $X$ e avança a entrada: o terminal ``casou''.}{cverde!14}
+\caso{-1.45}{$X$ é não-terminal e $M[X, a] = X \pra Y_1 \cdots Y_k$}{Desempilha $X$ e empilha $Y_k, \ldots, Y_1$, deixando $Y_1$ no topo. Emite a produção.}{cinzaclaro!55}
+\caso{-2.95}{$X$ terminal diferente de $a$, ou $M[X, a]$ vazia}{Erro de sintaxe.}{vermelho!10}
+\caso{-4.0}{$X = a = \$$}{Pilha e entrada acabaram juntas: a cadeia é aceita.}{cinzaclaro!55}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.21 (movimentos do analisador preditivo para id + id * id).
+\begin{frame}[fragile]{Exemplo: análise de $\id + \id * \id$}
+\framesubtitle{\partenome}
+\centering
+{\scriptsize\renewcommand{\arraystretch}{1.3}\arrayrulecolor{cinza}
+\newcommand{\cab}{ & \textbf{Casado} & \textbf{Pilha} & \textbf{Entrada} & \textbf{Ação}\\\hline}
+\newcommand{\casa}[1]{\textcolor{cverde}{casa $#1$}}
+\begin{tabular}[t]{@{}>{\color{cinza}}r@{\ \ }l@{\ \ }r@{\ \ }r@{\ \ }l@{}}
+\cab
+\onslide<1->1 & & $E\,\$$ & $\id+\id*\id\,\$$ & $E \pra TE'$\\
+\onslide<1->2 & & $TE'\,\$$ & $\id+\id*\id\,\$$ & $T \pra FT'$\\
+\onslide<1->3 & & $FT'E'\,\$$ & $\id+\id*\id\,\$$ & $F \pra \id$\\
+\onslide<1->4 & & $\id\,T'E'\,\$$ & $\id+\id*\id\,\$$ & \casa{\id}\\
+\onslide<2->5 & $\id$ & $T'E'\,\$$ & $+\id*\id\,\$$ & $T' \pra \vazio$\\
+\onslide<2->6 & $\id$ & $E'\,\$$ & $+\id*\id\,\$$ & $E' \pra +TE'$\\
+\onslide<2->7 & $\id$ & $+TE'\,\$$ & $+\id*\id\,\$$ & \casa{+}\\
+\onslide<3->8 & $\id+$ & $TE'\,\$$ & $\id*\id\,\$$ & $T \pra FT'$\\
+\onslide<3->9 & $\id+$ & $FT'E'\,\$$ & $\id*\id\,\$$ & $F \pra \id$\\
+\onslide<1->
+\end{tabular}\hspace{4mm}
+\begin{tabular}[t]{@{}>{\color{cinza}}r@{\ \ }l@{\ \ }r@{\ \ }r@{\ \ }l@{}}
+\cab
+\onslide<3->10 & $\id+$ & $\id\,T'E'\,\$$ & $\id*\id\,\$$ & \casa{\id}\\
+\onslide<4->11 & $\id+\id$ & $T'E'\,\$$ & $*\id\,\$$ & $T' \pra *FT'$\\
+\onslide<4->12 & $\id+\id$ & $*FT'E'\,\$$ & $*\id\,\$$ & \casa{*}\\
+\onslide<4->13 & $\id+\id\,*$ & $FT'E'\,\$$ & $\id\,\$$ & $F \pra \id$\\
+\onslide<4->14 & $\id+\id\,*$ & $\id\,T'E'\,\$$ & $\id\,\$$ & \casa{\id}\\
+\onslide<5->15 & $\id+\id*\id$ & $T'E'\,\$$ & $\$$ & $T' \pra \vazio$\\
+\onslide<5->16 & $\id+\id*\id$ & $E'\,\$$ & $\$$ & $E' \pra \vazio$\\
+\onslide<5->17 & $\id+\id*\id$ & $\$$ & $\$$ & \textcolor{cverde}{\textbf{aceita}}\\
+\onslide<1->
+\end{tabular}}
+
+\vspace{3mm}
+\legenda{O topo da pilha fica à esquerda. Casado seguido da pilha é sempre uma forma sentencial da derivação mais à esquerda.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.4.5 e Figura 4.22 (tokens de sincronismo acrescentados à tabela).
+
+\begin{frame}[fragile]{Recuperação de erros no analisador preditivo}
+\framesubtitle{\partenome}
+\centering
+{\scriptsize\renewcommand{\arraystretch}{1.3}\arrayrulecolor{cinzaclaro}
+\newcommand{\sn}{\cellcolor{cazul!16}\textcolor{cazul}{\textbf{sinc}}}
+\begin{tabular}{>{\bfseries\color{acento}}c|c|c|c|c|c|c}
+\rowcolor{cinzaclaro!55}\textcolor{tinta}{Não-terminal} & $\id$ & $+$ & $*$ & $($ & $)$ & \$\\\hline
+$E$ & $E \pra TE'$ & & & $E \pra TE'$ & \sn & \sn\\\hline
+$E'$ & & $E' \pra +TE'$ & & & $E' \pra \vazio$ & $E' \pra \vazio$\\\hline
+$T$ & $T \pra FT'$ & \sn & & $T \pra FT'$ & \sn & \sn\\\hline
+$T'$ & & $T' \pra \vazio$ & $T' \pra *FT'$ & & $T' \pra \vazio$ & $T' \pra \vazio$\\\hline
+$F$ & $F \pra \id$ & \sn & \sn & $F \pra (E)$ & \sn & \sn\\
+\end{tabular}}
+
+\vspace{2.5mm}
+{\scriptsize
+\begin{tikzpicture}
+\newcommand{\rg}[4]{\node[nota,text width=4.1cm,minimum height=1.5cm,anchor=north west,fill=#4] at (#1,0) {{\bfseries #2}\\[.4mm]#3};}
+\rg{0}{$M[A, a]$ vazia}{Ignora o \textit{token} $a$ e avança a entrada.}{cinzaclaro!55}
+\rg{4.75}{$M[A, a] = $ \textcolor{cazul}{sinc}}{Desempilha $A$: desiste desse não-terminal e segue com o resto.}{cazul!12}
+\rg{9.5}{Terminal no topo não casa}{Desempilha o terminal, como se ele tivesse sido inserido.}{cinzaclaro!55}
+\end{tikzpicture}}
+
+\vspace{1.5mm}
+\legenda{Modo pânico: os \textit{tokens} de sincronismo de $A$ são os de FOLLOW($A$). A alternativa é a recuperação em nível de frase: preencher as células vazias com rotinas de erro.}
+\end{frame}

@@ -1,0 +1,289 @@
+% Parte 2: seção 4.3 (Escrevendo uma gramática), p. 133-137.
+
+\abreparte{2}{Escrevendo uma gramática}{4.3}{133 a 137}{\apresentadois}{%
+\topico{Gramáticas e expressões regulares}
+\topico{Análise léxica e análise sintática}
+\topico{Eliminar ambiguidade: o \textit{else} vazio}
+\topico{Eliminar recursão à esquerda}
+\topico{Fatorar à esquerda}
+\topico{Construções que não são livres de contexto}}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.1.
+\begin{frame}[fragile]{Gramáticas livres de contexto e expressões regulares}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel] at (0,.3) {\rot{Toda linguagem regular tem uma gramática}};
+\node[painel,font=\scriptsize,text=cinza] at (2.3,-.28) {expressão regular: $(a \mid b)^* abb$};
+\begin{scope}[shift={(.4,-1.25)}]
+\node[est] (0) at (0,0) {0}; \node[est] (1) at (1.9,0) {1}; \node[est] (2) at (3.8,0) {2};
+\node[est,double,double distance=1pt] (3) at (5.7,0) {3};
+\draw[aresta] (-.8,0)--(0);
+\draw[aresta] (0)--node[above,font=\scriptsize]{$a$}(1);
+\draw[aresta] (1)--node[above,font=\scriptsize]{$b$}(2);
+\draw[aresta] (2)--node[above,font=\scriptsize]{$b$}(3);
+\draw[aresta] (0) to[out=120,in=60,looseness=6] node[above,font=\scriptsize]{$a, b$} (0);
+\end{scope}
+\node[painel] at (.2,-2.3) {\begin{gram}
+A_0 & aA_0 \mid bA_0 \mid aA_1\\ A_1 & bA_2\\ A_2 & bA_3\\ A_3 & \vazio \end{gram}};
+\node[painel,text width=3.3cm,font=\scriptsize,text=cinza] at (3.5,-2.35) {Um não-terminal $A_i$ por estado $i$.\\[.6mm]Transição de $i$ para $j$ com $a$: $A_i \pra aA_j$.\\[.6mm]Estado final $i$: $A_i \pra \vazio$.};
+
+\draw[cinzaclaro,line width=.8pt] (7.3,.4)--(7.3,-4.6);
+\node[painel,text width=6.2cm] at (7.7,.3) {\rot{Mas nem toda linguagem livre de contexto é regular}\\[1.5mm]
+  $L = \{\,a^n b^n \mid n \geq 1\,\}$\qquad $S \pra aSb \mid ab$\\[2mm]
+  {\scriptsize Um autômato finito tem número fixo de estados: ele não consegue contar quantos $a$ leu para exigir a mesma quantidade de $b$.}};
+\begin{scope}[shift={(10.8,-3.6)}]
+\draw[acento,line width=.9pt,fill=acento!6] (0,0) ellipse (2.9 and 1.05);
+\draw[cverde,line width=.9pt,fill=cverde!12] (-.9,-.1) ellipse (1.35 and .68);
+\node[font=\scriptsize\bfseries,text=cverde] at (-.9,.12) {regulares};
+\node[font=\scriptsize] at (-.9,-.3) {$(a \mid b)^* abb$};
+\node[font=\scriptsize\bfseries,text=acento,align=center] at (1.55,.3) {livres de\\contexto};
+\node[font=\scriptsize] at (1.55,-.4) {$a^n b^n$};
+\end{scope}
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}[fragile]{Divisão entre análise léxica e análise sintática}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  b/.style={caixa,text width=2.9cm,minimum height=1.25cm},
+  r/.style={font=\scriptsize,text=cinza,align=center,inner sep=1.5pt}]
+\node[b] (lex) at (4.0,0) {\textbf{Analisador léxico}\\{\scriptsize expressões regulares}};
+\node[b,cheia] (sin) at (10.0,0) {\textbf{Analisador sintático}\\{\scriptsize gramática livre de contexto}};
+\draw[seta] (0,0)--node[r,above]{caracteres}(lex);
+\draw[seta] (lex)--node[r,above]{\textit{tokens}}(sin);
+\draw[seta] (sin)--node[r,above]{árvore}(14.2,0);
+\node[r,below=1mm of lex,text width=4.6cm] {identificadores, números, palavras-chave, espaços em branco};
+\node[r,below=1mm of sin,text width=4.6cm] {estruturas aninhadas: parênteses, \texttt{begin}--\texttt{end}, \texttt{if}--\texttt{then}--\texttt{else}};
+\newcommand{\razao}[3]{\node[nota,text width=2.95cm,minimum height=1.7cm,anchor=north west] at (#1,-2.2) {{\bfseries\color{acento}#2}\\[.5mm]{\scriptsize #3}};}
+\razao{0}{Modularidade}{Duas partes pequenas são mais fáceis de manter do que uma grande.}
+\razao{3.55}{Simplicidade}{Regras léxicas são simples: não precisam do poder de uma gramática.}
+\razao{7.1}{Concisão}{Expressões regulares descrevem \textit{tokens} de forma mais curta e clara.}
+\razao{10.65}{Eficiência}{Analisadores léxicos gerados de expressões regulares são mais rápidos.}
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\legenda{Toda expressão regular poderia virar gramática, mas separar os dois níveis compensa.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.2, gramática (4.14) e Figura 4.9 (duas árvores para a sentença com else).
+\begin{frame}[fragile]{Ambiguidade do \textit{else} vazio}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  nt/.style={inner sep=1.5pt,font=\footnotesize\itshape},
+  tk/.style={inner sep=1.5pt,font=\scriptsize\bfseries},
+  ex/.style={inner sep=1.5pt,font=\footnotesize}]
+\node[painel,font=\footnotesize] at (0,1.25) {\rot{Sentença}\enspace \textbf{if} $E_1$ \textbf{then} \textbf{if} $E_2$ \textbf{then} $S_1$ \textbf{else} $S_2$};
+\node[painel,font=\scriptsize,text=cinza,anchor=north east] at (14.2,1.25) {$\mathit{cmd} \pra \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd} \;\mid\; \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}\ \textbf{else}\ \mathit{cmd} \;\mid\; \textbf{outro}$};
+% árvore A
+\begin{scope}[shift={(0,0)}]
+\node[nt] (r) at (2.8,0) {cmd};
+\node[tk] (a1) at (.8,-1) {if}; \node[ex] (a2) at (1.7,-1) {$E_1$}; \node[tk,text=cverde] (a3) at (2.7,-1) {then}; \node[nt] (a4) at (4.3,-1) {cmd};
+\foreach \n in {a1,a2,a3,a4} \draw[cinza] (r)--(\n);
+\node[tk] (b1) at (1.6,-2.1) {if}; \node[ex] (b2) at (2.4,-2.1) {$E_2$}; \node[tk,text=vermelho] (b3) at (3.3,-2.1) {then}; \node[ex] (b4) at (4.25,-2.1) {$S_1$}; \node[tk,text=vermelho] (b5) at (5.15,-2.1) {else}; \node[ex] (b6) at (6.0,-2.1) {$S_2$};
+\foreach \n in {b1,b2,b3,b4,b5,b6} \draw[cinza] (a4)--(\n);
+\draw[vermelho,line width=.8pt] (b3.south)--++(0,-.18)-|(b5.south);
+\node[align=center,font=\scriptsize] at (3.4,-3.05) {{\color{cverde}\bfseries Preferida:} o \textbf{else} casa com o \textbf{then}\\ainda sem par \textbf{mais próximo}};
+\end{scope}
+\onslide<2->
+% árvore B
+\begin{scope}[shift={(7.4,0)}]
+\node[nt] (r) at (3.2,0) {cmd};
+\node[tk] (a1) at (.3,-1) {if}; \node[ex] (a2) at (1.1,-1) {$E_1$}; \node[tk,text=vermelho] (a3) at (2.0,-1) {then}; \node[nt] (a4) at (3.2,-1) {cmd}; \node[tk,text=vermelho] (a5) at (5.4,-1) {else}; \node[ex] (a6) at (6.25,-1) {$S_2$};
+\foreach \n in {a1,a2,a3,a4,a5,a6} \draw[cinza] (r)--(\n);
+\node[tk] (b1) at (1.9,-2.1) {if}; \node[ex] (b2) at (2.7,-2.1) {$E_2$}; \node[tk,text=cverde] (b3) at (3.6,-2.1) {then}; \node[ex] (b4) at (4.5,-2.1) {$S_1$};
+\foreach \n in {b1,b2,b3,b4} \draw[cinza] (a4)--(\n);
+\node[align=center,font=\scriptsize] at (3.4,-3.05) {O \textbf{else} casa com o \textbf{primeiro then}:\\a gramática também permite};
+\end{scope}
+\onslide<1->
+\draw[cinzaclaro,line width=.8pt] (6.9,.5)--(6.9,-3.5);
+\end{tikzpicture}
+
+\vspace{1mm}
+\legenda{A gramática é ambígua: a sentença tem as duas árvores. As linguagens com esse comando adotam a da esquerda.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.2, Figura 4.10 (gramática não ambígua para comandos if-then-else).
+\begin{frame}[fragile]{Eliminação da ambiguidade}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[cartao,text width=5.4cm,minimum height=2.3cm] (g1) at (0,0) {};
+\node[painel] at (.3,-.25) {\begin{tabular}{@{}l@{}}{\scriptsize\bfseries\color{vermelho}Antes (ambígua)}\\[1.5mm]
+$\begin{array}{@{}r@{\;\pra\;}l@{}}
+\mathit{cmd} & \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}\\
+ & \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}\ \textbf{else}\ \mathit{cmd}\\
+ & \textbf{outro}\end{array}$\end{tabular}};
+\node[cartao,text width=7.5cm,minimum height=3.1cm,draw=cverde] (g2) at (6.3,0) {};
+\node[painel] at (6.6,-.25) {\begin{tabular}{@{}l@{}}{\scriptsize\bfseries\color{cverde}Depois (não ambígua)}\\[1.5mm]
+$\begin{array}{@{}r@{\;\pra\;}l@{}}
+\mathit{cmd} & \mathit{casado} \;\mid\; \mathit{aberto}\\[.6mm]
+\mathit{casado} & \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{casado}\ \textbf{else}\ \mathit{casado}\\
+ & \textbf{outro}\\[.6mm]
+\mathit{aberto} & \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}\\
+ & \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{casado}\ \textbf{else}\ \mathit{aberto}\end{array}$\end{tabular}};
+\draw[seta] (5.85,-1.2)--(6.25,-1.2);
+\node[nota,text width=5.4cm,anchor=north west] at (0,-2.9) {{\bfseries\color{acento}Ideia}\\[.5mm]{\scriptsize Entre um \textbf{then} e o seu \textbf{else} só pode aparecer um comando \textit{casado}: aquele em que todo \textbf{then} já tem \textbf{else}.}};
+\node[painel,text width=7.5cm,font=\scriptsize] at (6.5,-3.7) {\textit{casado}: nenhum \textbf{then} sem par.\enspace \textit{aberto}: sobra algum \textbf{then} sem \textbf{else}.\\[.8mm]
+{\color{cinza}Assim, um \textbf{else} nunca consegue ``pular'' um \textbf{then} solto para casar com outro mais distante.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.3: recursão à esquerda e a transformação A -> A alfa | beta.
+\begin{frame}[fragile]{Recursão à esquerda}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% laço de chamadas
+\node[painel] at (0,.45) {\rot{O problema}\enspace {\scriptsize $E \pra E + T$: $E(\,)$ chama $E(\,)$}};
+\foreach \i in {0,1,2} {\node[caixa,text width=1.1cm,minimum height=.6cm,font=\scriptsize] (e\i) at (\i*1.75+.75,-.7) {$E(\,)$};}
+\node[font=\scriptsize] (e3) at (5.6,-.7) {\ldots};
+\draw[seta] (e0)--(e1); \draw[seta] (e1)--(e2); \draw[seta] (e2)--(e3);
+\node[font=\scriptsize,text=vermelho,anchor=north west,inner sep=0pt,text width=5.8cm,align=left] at (.1,-1.2) {Nenhum \textit{token} é consumido entre uma chamada e outra: \textit{loop} infinito.};
+
+% as duas árvores
+\begin{scope}[shift={(0,-2.1)},arv,level distance=5.6mm,sibling distance=9mm]
+\node[painel] at (0,.15) {\rot{Antes}\enspace {\scriptsize $A \pra A\alpha \mid \beta$}};
+\node at (2.0,-.5) {$A$} child{node{$A$} child{node{$A$} child{node{$\beta$}}} child{node{$\alpha$}}} child{node{$\alpha$}};
+\node[font=\scriptsize,text=cinza] at (4.3,-1.5) {gera $\beta\alpha\alpha$};
+\end{scope}
+
+\draw[cinzaclaro,line width=.8pt] (6.6,.5)--(6.6,-4.9);
+\node[painel] at (7.0,.45) {\rot{A transformação}};
+\node[cartao,text width=2.3cm,minimum height=1.2cm] at (7.0,-.1) {};
+\node[painel] at (7.25,-.35) {$\begin{array}{@{}r@{\;\pra\;}l@{}} A & A\alpha \mid \beta\end{array}$};
+\draw[seta] (9.85,-.8)--(10.55,-.8);
+\node[cartao,text width=2.8cm,minimum height=1.2cm,draw=cverde] at (10.7,-.1) {};
+\node[painel] at (10.95,-.3) {$\begin{array}{@{}r@{\;\pra\;}l@{}} A & \beta A'\\ A' & \alpha A' \mid \vazio\end{array}$};
+\begin{scope}[shift={(7.0,-2.1)},arv,level distance=5.6mm,sibling distance=9mm]
+\node[painel] at (0,.15) {\rot{Depois}\enspace {\scriptsize recursão à direita}};
+\node at (1.6,-.5) {$A$} child{node{$\beta$}} child{node{$A'$} child{node{$\alpha$}} child{node{$A'$} child{node{$\alpha$}} child{node{$A'$} child{node{$\vazio$}}}}};
+\node[font=\scriptsize,text=cinza,align=left,anchor=west] at (3.5,-1.3) {gera a mesma cadeia $\beta\alpha\alpha$,\\mas lê $\beta$ primeiro:\\consome entrada antes\\de chamar $A'$};
+\end{scope}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.3, Exemplo 4.17: da gramática (4.1) para a gramática (4.2).
+\begin{frame}[fragile]{Eliminação da recursão à esquerda imediata}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,font=\scriptsize] at (0,.3) {\rot{Regra geral}\enspace $A \pra A\alpha_1 \mid \cdots \mid A\alpha_m \mid \beta_1 \mid \cdots \mid \beta_n$\quad vira\quad $A \pra \beta_1 A' \mid \cdots \mid \beta_n A'$\quad e\quad $A' \pra \alpha_1 A' \mid \cdots \mid \alpha_m A' \mid \vazio$};
+% #1 y, #2 produção original, #3 alfa, #4 beta, #5 resultado
+\newcommand{\linha}[5]{%
+  \node[cartao,text width=3.0cm,minimum height=1.05cm] at (0,#1) {};
+  \node[anchor=west,inner sep=0pt] at (.3,#1-.53) {#2};
+  \node[nota,text width=1.3cm,minimum height=1.05cm,anchor=north west,align=center] at (4.2,#1) {{\scriptsize\color{cinza}$\alpha$}\\#3};
+  \node[nota,text width=1.3cm,minimum height=1.05cm,anchor=north west,align=center] at (6.0,#1) {{\scriptsize\color{cinza}$\beta$}\\#4};
+  \node[cartao,text width=4.0cm,minimum height=1.05cm,draw=cverde] at (9.2,#1) {};
+  \node[anchor=west,inner sep=0pt] at (9.5,#1-.53) {#5};
+  \draw[seta] (3.5,#1-.53)--(4.1,#1-.53); \draw[seta] (7.75,#1-.53)--(9.1,#1-.53);}
+\linha{-.5}{$E \pra E + T \mid T$}{$+\,T$}{$T$}{$\begin{array}{@{}r@{\;\pra\;}l@{}} E & T\,E'\\ E' & +\,T\,E' \mid \vazio\end{array}$}
+\onslide<2->
+\linha{-1.9}{$T \pra T * F \mid F$}{$*\,F$}{$F$}{$\begin{array}{@{}r@{\;\pra\;}l@{}} T & F\,T'\\ T' & *\,F\,T' \mid \vazio\end{array}$}
+\onslide<3->
+\node[cartao,text width=3.0cm,minimum height=1.05cm] at (0,-3.3) {};
+\node[anchor=west,inner sep=0pt] at (.3,-3.83) {$F \pra (\,E\,) \mid \id$};
+\node[anchor=west,font=\scriptsize,text=cinza] at (4.2,-3.83) {sem recursão à esquerda:};
+\node[cartao,text width=4.0cm,minimum height=1.05cm,draw=cverde] at (9.2,-3.3) {};
+\node[anchor=west,inner sep=0pt] at (9.5,-3.83) {$F \pra (\,E\,) \mid \id$};
+\draw[seta] (7.75,-3.83)--(9.1,-3.83);
+\onslide<1->
+\node[font=\scriptsize\bfseries,text=cinza,anchor=south west,inner sep=0pt] at (0,-.42) {};
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\legenda{O resultado é a gramática $G_2$, usada na análise descendente da Parte 3. A linguagem gerada é a mesma.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.3, Algoritmo 4.19 e Exemplo 4.20.
+\begin{frame}[fragile]{Eliminação da recursão à esquerda indireta}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=4.3cm] at (0,.3) {\rot{O algoritmo}\\[1mm]
+  {\scriptsize 1. Ordene os não-terminais: $A_1, \ldots, A_n$.\\[.8mm]
+  2. Para cada $A_i$, nessa ordem:\\[.5mm]
+  \hspace*{2.5mm}a) troque cada $A_i \pra A_j\gamma$ com $j < i$ pelas alternativas de $A_j$ seguidas de $\gamma$;\\[.5mm]
+  \hspace*{2.5mm}b) elimine a recursão imediata de $A_i$.}\\[2mm]
+  {\scriptsize\color{cinza}Ao final, toda produção $A_i \pra A_j\gamma$ tem $j > i$: não há como voltar ao mesmo não-terminal sem consumir entrada.}};
+% passos
+\newcommand{\etapa}[5]{\node[cartao,text width=3.55cm,minimum height=2.15cm,draw=#5] at (#1,#2) {};
+  \node[painel,text width=3.55cm] at (#1+.2,#2-.18) {{\scriptsize\bfseries\color{acento}#3}\\[1mm]#4};}
+\etapa{5.1}{.3}{Gramática original}{$\begin{array}{@{}r@{\;\pra\;}l@{}} S & Aa \mid b\\ A & Ac \mid Sd \mid \vazio\end{array}$\\[1mm]{\scriptsize\color{vermelho}$S \Pra Aa \Pra Sda$}}{cinzaclaro}
+\onslide<2->
+\draw[seta] (9.1,-.8)--(9.7,-.8);
+\etapa{9.75}{.3}{$i = 1$ ($S$)}{{\scriptsize $S$ não tem recursão imediata.\\Nada muda.}}{cinzaclaro}
+\onslide<3->
+\draw[seta] (11.7,-1.9)--(11.7,-2.25) -- (7.1,-2.25) -- (7.1,-2.4);
+\etapa{5.1}{-2.45}{$i = 2$ ($A$), passo a}{{\scriptsize Troca $S$ em $A \pra Sd$:}\\[.8mm]$A \pra Ac \mid Aad \mid bd \mid \vazio$}{cinzaclaro}
+\onslide<4->
+\draw[seta] (9.1,-3.55)--(9.7,-3.55);
+\etapa{9.75}{-2.45}{$i = 2$ ($A$), passo b}{$\begin{array}{@{}r@{\;\pra\;}l@{}} S & Aa \mid b\\ A & bdA' \mid A'\\ A' & cA' \mid adA' \mid \vazio\end{array}$}{cverde}
+\onslide<1->
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.4, Algoritmo 4.21 e Exemplo 4.22.
+\begin{frame}[fragile]{Fatoração à esquerda}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=6.3cm] at (0,.3) {\rot{O problema}\\[.8mm]
+  {\scriptsize Ao ver o \textit{token} \textbf{if}, o analisador descendente não sabe qual produção escolher: as duas começam igual.}\\[1.5mm]
+  $\begin{array}{@{}r@{\;\pra\;}l@{}}
+  \mathit{cmd} & {\color{vermelho}\textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}}\ \textbf{else}\ \mathit{cmd}\\
+   & {\color{vermelho}\textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}}\end{array}$};
+\node[painel,text width=6.4cm] at (7.6,.3) {\rot{A regra}\\[.8mm]
+  {\scriptsize Separa-se o prefixo comum $\alpha$; o que muda vai para um novo não-terminal.}\\[2.2mm]
+  $A \pra {\color{vermelho}\alpha}\beta_1 \mid {\color{vermelho}\alpha}\beta_2$\quad vira\quad $\begin{array}{@{}r@{\;\pra\;}l@{}} A & {\color{vermelho}\alpha}A'\\ A' & \beta_1 \mid \beta_2\end{array}$};
+\draw[cinzaclaro,line width=.8pt] (0,-2.25)--(14.2,-2.25);
+\node[painel] at (0,-2.5) {\rot{Exemplo}\enspace{\scriptsize\color{cinza}$i$: \textbf{if}\enspace $t$: \textbf{then}\enspace $e$: \textbf{else}\enspace $a$: outro comando\enspace $b$: expressão}};
+\node[cartao,text width=4.6cm,minimum height=1.55cm] at (0,-3.15) {};
+\node[painel] at (.3,-3.4) {$\begin{array}{@{}r@{\;\pra\;}l@{}} S & {\color{vermelho}i\,E\,t\,S} \mid {\color{vermelho}i\,E\,t\,S}\,e\,S \mid a\\ E & b\end{array}$};
+\draw[seta] (5.2,-3.95)--(6.1,-3.95);
+\node[cartao,text width=4.3cm,minimum height=1.55cm,draw=cverde] at (6.3,-3.15) {};
+\node[painel] at (6.6,-3.3) {$\begin{array}{@{}r@{\;\pra\;}l@{}} S & {\color{vermelho}i\,E\,t\,S}\,S' \mid a\\ S' & e\,S \mid \vazio\\ E & b\end{array}$};
+\node[painel,text width=2.8cm,font=\scriptsize,text=cinza] at (11.4,-3.2) {Lê-se $i\,E\,t\,S$ e só depois se decide: se vier $e$, usa $S' \pra eS$; senão, $S' \pra \vazio$.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.3.5, Exemplos 4.25 e 4.26.
+\begin{frame}[fragile]{Construções que não são livres de contexto}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[cartao,text width=6.3cm,minimum height=4.2cm] at (0,0) {};
+\node[painel,text width=6.3cm] at (.2,-.2) {{\bfseries\color{acento}Declarar antes de usar}\\[.5mm]
+  $L_1 = \{\,w\,c\,w \mid w \in (a \mid b)^*\,\}$\\[1mm]
+  {\scriptsize O primeiro $w$ é a declaração de um identificador; o segundo, o seu uso. A gramática não consegue exigir que os dois sejam iguais.}};
+\node[font=\ttfamily\scriptsize,anchor=west] (d) at (.4,-2.75) {int {\color{vermelho}\bfseries total};};
+\node[font=\ttfamily\scriptsize,anchor=west] (m) at (2.45,-2.75) {...};
+\node[font=\ttfamily\scriptsize,anchor=west] (u) at (3.35,-2.75) {{\color{vermelho}\bfseries total} = 0;};
+\draw[vermelho,line width=.8pt] (1.5,-2.95)--(1.5,-3.2)--(3.9,-3.2)--(3.9,-2.95);
+\node[font=\scriptsize,text=vermelho] at (2.7,-3.45) {mesmo nome};
+\node[font=\tiny,text=cinza] at (1.5,-2.42) {$w$}; \node[font=\tiny,text=cinza] at (2.75,-2.42) {$c$}; \node[font=\tiny,text=cinza] at (3.9,-2.42) {$w$};
+
+\node[cartao,text width=6.3cm,minimum height=4.2cm] at (7.3,0) {};
+\node[painel,text width=6.3cm] at (7.5,-.2) {{\bfseries\color{acento}Contar parâmetros e argumentos}\\[.5mm]
+  $L_2 = \{\,a^n b^m c^n d^m \mid n \geq 1,\ m \geq 1\,\}$\\[1mm]
+  {\scriptsize $a^n$ e $b^m$: parâmetros nas declarações de duas funções. $c^n$ e $d^m$: argumentos nas chamadas. As quantidades precisam bater.}};
+\node[font=\ttfamily\scriptsize,anchor=west] at (7.7,-2.75) {f({\color{vermelho}\bfseries x, y}) \{...\}};
+\node[font=\ttfamily\scriptsize,anchor=west] at (10.6,-2.75) {f({\color{vermelho}\bfseries 1, 2});};
+\draw[vermelho,line width=.8pt] (8.55,-2.95)--(8.55,-3.2)--(11.4,-3.2)--(11.4,-2.95);
+\node[font=\scriptsize,text=vermelho] at (9.95,-3.45) {mesma quantidade};
+\end{tikzpicture}
+
+\vspace{2mm}
+\legenda{Essas verificações ficam para a \textbf{análise semântica}, que consulta a tabela de símbolos.}
+\end{frame}

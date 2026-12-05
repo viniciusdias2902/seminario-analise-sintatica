@@ -1,0 +1,259 @@
+% Parte 1: seções 4.1 (Introdução) e 4.2 (Gramáticas livres de contexto), p. 122-132.
+
+\abreparte{1}{Introdução e gramáticas livres de contexto}{4.1 e 4.2}{122 a 132}{\apresentaum}{%
+\topico{O papel do analisador sintático}
+\topico{Erros de sintaxe e recuperação}
+\topico{Componentes de uma gramática}
+\topico{Derivações e árvores de derivação}
+\topico{Ambiguidade}}
+
+% ---------------------------------------------------------------------------
+% Figura 4.1 (posição do analisador sintático no modelo de compilador).
+\begin{frame}[fragile]{O papel do analisador sintático}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  b/.style={caixa,text width=1.9cm,minimum height=1.25cm},
+  r/.style={font=\scriptsize,text=cinza,align=center,inner sep=1.5pt}]
+\node[b] (lex) at (2.75,0) {\textbf{Analisador léxico}};
+\node[b,cheia] (sin) at (7.1,0) {\textbf{Analisador sintático}};
+\node[b] (fe) at (10.95,0) {\textbf{Restante do \textit{front-end}}};
+\node[b,text width=2.6cm,minimum height=.9cm] (ts) at (7.1,-2.1) {Tabela de símbolos};
+\draw[seta] (.05,0)--node[r,above]{programa\\fonte}(lex);
+\draw[seta] ([yshift=2.2mm]lex.east)--node[r,above]{\textit{token}}([yshift=2.2mm]sin.west);
+\draw[seta] ([yshift=-2.2mm]sin.west)--node[r,below]{pede o próximo}([yshift=-2.2mm]lex.east);
+\draw[seta] (sin)--node[r,above]{árvore de\\derivação}(fe);
+\draw[seta] (fe)--node[r,above]{representação\\intermediária}(14.15,0);
+\draw[cinza,line width=.7pt] (lex.south)|-(ts.west) (fe.south)|-(ts.east) (sin.south)--(ts.north);
+\node[painel,text width=6.3cm] at (0,-3.2) {\rot{O que ele faz}\\[.8mm]
+  Recebe a cadeia de \textit{tokens} e verifica se ela pode ser gerada pela gramática da linguagem.};
+\node[painel,text width=6.3cm] at (7.4,-3.2) {\rot{O que ele entrega}\\[.8mm]
+  Uma árvore de derivação (explícita ou não) e mensagens claras para os erros de sintaxe, sem parar no primeiro.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.1.1: três tipos gerais de analisadores.
+\begin{frame}[fragile]{Tipos de analisadores sintáticos}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\familia}[4]{\node[cartao,text width=3.85cm,minimum height=4.35cm] at (#1,0) {};
+  \node[painel,text width=3.85cm] at (#1+.2,-.2) {{\color{#2}\bfseries #3}\\[1mm]{\scriptsize #4}};}
+\familia{0}{cinza}{Universais}{CYK e Earley. Aceitam qualquer gramática, mas em tempo cúbico: lentos demais para compiladores.}
+\familia{4.75}{cverde}{Descendentes}{Constroem a árvore da raiz para as folhas. Gramáticas LL. Fáceis de escrever à mão.}
+\familia{9.5}{claranja}{Ascendentes}{Constroem a árvore das folhas para a raiz. Gramáticas LR. Em geral, feitos por geradores.}
+% mini-árvores
+\begin{scope}[shift={(6.7,-2.55)}]
+\node[font=\scriptsize\bfseries] (E) at (0,0) {E};
+\node[font=\scriptsize] (a) at (-.9,-1.2) {\textbf{id}}; \node[font=\scriptsize] (b) at (0,-1.2) {+}; \node[font=\scriptsize] (c) at (.9,-1.2) {\textbf{id}};
+\draw[cinza] (E)--(a) (E)--(b) (E)--(c);
+\draw[-{Stealth[length=2.4mm]},cverde,line width=1.6pt] (1.5,-.05)--(1.5,-1.25);
+\end{scope}
+\begin{scope}[shift={(11.45,-2.55)}]
+\node[font=\scriptsize\bfseries] (E) at (0,0) {E};
+\node[font=\scriptsize] (a) at (-.9,-1.2) {\textbf{id}}; \node[font=\scriptsize] (b) at (0,-1.2) {+}; \node[font=\scriptsize] (c) at (.9,-1.2) {\textbf{id}};
+\draw[cinza] (E)--(a) (E)--(b) (E)--(c);
+\draw[-{Stealth[length=2.4mm]},claranja,line width=1.6pt] (1.5,-1.25)--(1.5,-.05);
+\end{scope}
+\begin{scope}[shift={(2.1,-3.2)}]
+\foreach \i in {0,...,3} \foreach \j in {0,...,3} {\ifnum\i>\j\else \draw[cinza] (\i*.36-.72,-\j*.36+.5) rectangle ++(.36,.36);\fi}
+\node[font=\tiny,text=cinza] at (0,-1.1) {tabela $n \times n$};
+\end{scope}
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\legenda{Descendentes e ascendentes só aceitam subclasses de gramáticas, suficientes para a maioria das linguagens.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.1.2: gramáticas (4.1), (4.2) e (4.3).
+\begin{frame}[fragile]{Gramáticas de expressões usadas nos exemplos}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\gr}[5]{\node[cartao,text width=3.85cm,minimum height=4.6cm] at (#1,0) {};
+  \node[painel,text width=3.85cm] at (#1+.2,-.2) {{\color{acento}\bfseries Gramática #2}\\[.3mm]{\scriptsize\color{cinza}#3}\\[2.5mm]#4};
+  \node[painel,text width=3.85cm,font=\scriptsize,anchor=south west] at (#1+.2,-4.4) {#5};}
+\gr{0}{$G_1$}{com recursão à esquerda}{\begin{gram}
+E & E + T \mid T\\ T & T * F \mid F\\ F & (\,E\,) \mid \id \end{gram}}{Serve para a análise \textbf{ascendente}. Já codifica precedência e associatividade.}
+\gr{4.75}{$G_2$}{sem recursão à esquerda}{\begin{gram}
+E & T\,E'\\ E' & +\,T\,E' \mid \vazio\\ T & F\,T'\\ T' & *\,F\,T' \mid \vazio\\ F & (\,E\,) \mid \id \end{gram}}{Serve para a análise \textbf{descendente}. Gera a mesma linguagem que $G_1$.}
+\gr{9.5}{$G_3$}{ambígua}{\begin{gram}
+E & E + E \mid E * E\\ & (\,E\,) \mid \id \end{gram}}{Mais curta, porém uma mesma expressão tem \textbf{mais de uma árvore}.}
+\end{tikzpicture}
+
+\vspace{2mm}
+\legenda{$E$: expressão \textperiodcentered\ $T$: termo \textperiodcentered\ $F$: fator \textperiodcentered\ \textbf{id}: identificador (um \textit{token} entregue pelo analisador léxico)}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.1.3: tipos de erro e objetivos do recuperador.
+\begin{frame}[fragile]{Tipos de erro e tratamento de erros}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\erro}[5]{\node[cartao,text width=2.85cm,minimum height=2.75cm] at (#1,0) {};
+  \node[painel,text width=2.85cm] at (#1+.2,-.2) {{\color{#2}\bfseries #3}\\[1mm]{\scriptsize #4}\\[1.5mm]{\ttfamily\scriptsize\color{vermelho}#5}};}
+\erro{0}{acento}{Léxico}{Nome escrito errado, aspas não fechadas.}{elipseSize}
+\erro{3.55}{acento}{Sintático}{Ponto e vírgula fora do lugar, chave a mais ou a menos.}{x = (a + b;}
+\erro{7.1}{acento}{Semântico}{Tipos incompatíveis entre operador e operandos.}{return 1; // void}
+\erro{10.65}{acento}{Lógico}{Raciocínio errado, que o compilador não detecta.}{if (x = 0)}
+\node[painel,text width=6.6cm] at (0,-3.3) {\rot{Metas do tratador de erros}\\[.8mm]
+  Informar o erro com clareza e precisão.\\[.5mm]
+  Recuperar-se rápido para achar os próximos erros.\\[.5mm]
+  Não atrasar a compilação de programas corretos.};
+\node[painel,text width=6.4cm] at (7.3,-3.3) {\rot{Propriedade do prefixo viável}\\[.8mm]
+  Os métodos LL e LR detectam o erro no primeiro \textit{token} que não pode continuar nenhuma cadeia válida da linguagem.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.1.4: estratégias de recuperação de erro.
+\begin{frame}[fragile]{Estratégias de recuperação de erro}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% Fita de tokens para o modo pânico.
+\def\w{.82}
+\foreach \t/\c [count=\i from 0] in {a/0,{=}/0,b/0,+/0,*/1,c/1,)/1,;/2,d/0,{=}/0,1/0,;/0} {
+  \ifnum\c=1 \fill[vermelho!14] (\i*\w,0) rectangle ++(\w,.62);\fi
+  \ifnum\c=2 \fill[cverde!22] (\i*\w,0) rectangle ++(\w,.62);\fi
+  \draw[cinza] (\i*\w,0) rectangle ++(\w,.62);
+  \node[font=\ttfamily\footnotesize] at (\i*\w+.5*\w,.31) {\t};
+  \ifnum\c=1 \draw[vermelho,line width=.8pt] (\i*\w+.15,.1)--(\i*\w+\w-.15,.52);\fi
+}
+\node[anchor=south,font=\scriptsize,text=vermelho,inner sep=2pt] at (4.5*\w,.62) {erro detectado aqui};
+\draw[vermelho,line width=.8pt] (4*\w,-.12)--(4*\w,-.22)--(7*\w,-.22)--(7*\w,-.12);
+\node[anchor=north,font=\scriptsize,text=vermelho,inner sep=2pt] at (5.5*\w,-.22) {\textit{tokens} descartados};
+\node[anchor=north,font=\scriptsize,text=cverde,inner sep=2pt,align=center] at (7.5*\w,-.02) {};
+\draw[-{Stealth[length=1.8mm]},cverde,line width=.8pt] (8.6*\w,-.75)--(7.6*\w,-.08);
+\node[anchor=west,font=\scriptsize,text=cverde,inner sep=2pt] at (8.6*\w,-.78) {\textit{token} de sincronismo: a análise continua daqui};
+\node[anchor=west,font=\footnotesize\bfseries,text=acento,inner sep=0pt] at (10.4,.31) {Modo pânico};
+
+\newcommand{\estr}[4]{\node[cartao,text width=2.85cm,minimum height=2.75cm] at (#1,-1.3) {};
+  \node[painel,text width=2.85cm] at (#1+.2,-1.5) {{\color{acento}\bfseries #2}\\[1mm]{\scriptsize #3}\\[1.2mm]{\scriptsize\color{cinza}#4}};}
+\estr{0}{Modo pânico}{Descarta \textit{tokens} até achar um de sincronismo (\texttt{;} ou \texttt{\}}).}{Simples; nunca entra em \textit{loop}.}
+\estr{3.55}{Nível de frase}{Correção local: troca vírgula por ponto e vírgula ou insere o que falta.}{Pode entrar em \textit{loop}.}
+\estr{7.1}{Produções de erro}{A gramática ganha regras que descrevem erros comuns.}{Permite mensagens específicas.}
+\estr{10.65}{Correção global}{Menor número de inserções, remoções e trocas.}{Caro demais: interesse teórico.}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.2.1 e Exemplo 4.5 (gramática de expressões aritméticas); convenções da Seção 4.2.2.
+\begin{frame}[fragile]{Componentes de uma gramática livre de contexto}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[cartao,text width=5.2cm,minimum height=4.2cm] (g) at (0,0) {};
+\node[painel] (gr) at (.35,-.35) {\begin{gram}
+\mathit{expr} & \mathit{expr} + \mathit{termo}\\
+\mathit{expr} & \mathit{expr} - \mathit{termo}\\
+\mathit{expr} & \mathit{termo}\\
+\mathit{termo} & \mathit{termo} * \mathit{fator}\\
+\mathit{termo} & \mathit{termo} \;/\; \mathit{fator}\\
+\mathit{termo} & \mathit{fator}\\
+\mathit{fator} & (\,\mathit{expr}\,)\\
+\mathit{fator} & \id
+\end{gram}};
+\newcommand{\comp}[4]{\node[painel,text width=7.2cm] at (6.9,#2) {{\color{acento}\bfseries #1.\enspace #3}\\[.3mm]{\scriptsize #4}};
+  \draw[cinza,line width=.6pt] (5.55,#2-.2)--(6.7,#2-.2);}
+\comp{1}{-.1}{Terminais}{Os nomes dos \textit{tokens}:\enspace $\id\ \ +\ \ -\ \ *\ \ /\ \ (\ \ )$}
+\comp{2}{-1.15}{Não-terminais}{Representam conjuntos de cadeias:\enspace $\mathit{expr}$, $\mathit{termo}$, $\mathit{fator}$}
+\comp{3}{-2.2}{Símbolo inicial}{O não-terminal que representa a linguagem inteira:\enspace $\mathit{expr}$}
+\comp{4}{-3.25}{Produções}{Regras \textit{cabeça} $\pra$ \textit{corpo}: cada uma é um jeito de formar a cabeça.}
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\legenda{Convenções: $a, b, c$ e \textbf{id} são terminais \textperiodcentered\ $A, B, S$ são não-terminais \textperiodcentered\ $\alpha, \beta$ são cadeias de símbolos \textperiodcentered\ $A \pra \alpha_1 \mid \alpha_2$ junta alternativas.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.2.3, Exemplo 4.8 e derivações (4.8) e (4.9).
+\begin{frame}[fragile]{Derivações}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[cartao,text width=3.0cm,minimum height=2.5cm] at (0,0) {};
+\node[painel] at (.3,-.3) {\begin{tabular}{@{}l@{}}{\scriptsize\color{cinza}Gramática}\\[1.5mm]
+$\begin{array}{@{}r@{\;\pra\;}l@{}} E & E + E \mid E * E\\ & -E \mid (\,E\,) \mid \id\end{array}$\end{tabular}};
+\newcommand{\nd}[1]{{\color{vermelho}\underline{\boldsymbol{#1}}}}
+\node[painel] at (3.9,.05) {\rot{Derivação mais à esquerda}};
+\node[painel] at (3.9,-.42) {$\nd{E} \Pra -\nd{E} \Pra -(\nd{E}) \Pra -(\nd{E}+E) \Pra -(\id+\nd{E}) \Pra -(\id+\id)$};
+\onslide<2->
+\node[painel] at (3.9,-1.2) {\rot{Derivação mais à direita}};
+\node[painel] at (3.9,-1.67) {$\nd{E} \Pra -\nd{E} \Pra -(\nd{E}) \Pra -(E+\nd{E}) \Pra -(\nd{E}+\id) \Pra -(\id+\id)$};
+\node[painel,font=\scriptsize,text=cinza] at (3.9,-2.3) {Sublinhado: o não-terminal substituído no passo seguinte.};
+
+\onslide<1->
+\newcommand{\defi}[4]{\node[nota,text width=2.95cm,minimum height=1.75cm,anchor=north west] at (#1,-3.05) {{\bfseries #2}\\[.6mm]{\scriptsize #3}};}
+\defi{0}{$\alpha \Pra \beta$}{Deriva em um passo. $\stackrel{*}{\Pra}$ é em zero ou mais passos; $\stackrel{+}{\Pra}$, em um ou mais.}{}
+\defi{3.55}{Forma sentencial}{Qualquer $\alpha$ com $S \stackrel{*}{\Pra} \alpha$. Pode conter não-terminais.}{}
+\defi{7.1}{Sentença}{Forma sentencial só com terminais, como $-(\id+\id)$.}{}
+\defi{10.65}{Linguagem $L(G)$}{O conjunto de todas as sentenças da gramática $G$.}{}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.4 (sequência de árvores de derivação para a derivação (4.8)).
+\begin{frame}[fragile]{Árvore de derivação}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,nv/.style={text=vermelho}]
+\useasboundingbox (0,-4.9) rectangle (14.2,.6);
+% Um passo por slide: em vermelho, os nós criados naquele passo.
+\begin{scope}[arv,sibling distance=11mm,level distance=9.5mm,every node/.style={inner sep=1.5pt,font=\normalsize}]
+\only<1>{\node[nv] at (3.4,0) {$E$};}
+\only<2>{\node at (3.4,0) {$E$} child{node[nv]{$-$}} child{node[nv]{$E$}};}
+\only<3>{\node at (3.4,0) {$E$} child{node{$-$}} child{node{$E$} child{node[nv]{$($}} child{node[nv]{$E$}} child{node[nv]{$)$}}};}
+\only<4>{\node at (3.4,0) {$E$} child{node{$-$}} child{node{$E$} child{node{$($}} child{node{$E$}
+  child{node[nv]{$E$}} child{node[nv]{$+$}} child{node[nv]{$E$}}} child{node{$)$}}};}
+\only<5>{\node at (3.4,0) {$E$} child{node{$-$}} child{node{$E$} child{node{$($}} child{node{$E$}
+  child{node{$E$} child{node[nv]{$\id$}}} child{node{$+$}} child{node{$E$}}} child{node{$)$}}};}
+\only<6>{\node at (3.4,0) {$E$} child{node{$-$}} child{node{$E$} child{node{$($}} child{node{$E$}
+  child{node{$E$} child{node{$\id$}}} child{node{$+$}} child{node{$E$} child{node[nv]{$\id$}}}} child{node{$)$}}};}
+\end{scope}
+\draw[cinzaclaro,line width=.8pt] (7.1,.5)--(7.1,-4.8);
+\node[painel] at (7.6,.35) {\rot{Derivação mais à esquerda de $-(\id + \id)$}};
+% #1 passo, #2 y, #3 forma sentencial, #4 produção usada
+\newcommand{\ds}[4]{\only<#1->{\node[painel,font=\footnotesize] at (8.1,#2) {\makebox[2.9cm][l]{#3}{\scriptsize\color{cinza}#4}};}%
+  \only<#1>{\node[text=vermelho,font=\scriptsize,anchor=west,inner sep=0pt] at (7.6,#2-.17) {$\blacktriangleright$};}}
+\ds{1}{-.45}{$E$}{símbolo inicial}
+\ds{2}{-1.0}{$\Pra -E$}{usa $E \pra -E$}
+\ds{3}{-1.55}{$\Pra -(E)$}{usa $E \pra (E)$}
+\ds{4}{-2.1}{$\Pra -(E + E)$}{usa $E \pra E + E$}
+\ds{5}{-2.65}{$\Pra -(\id + E)$}{usa $E \pra \id$ no $E$ da esquerda}
+\ds{6}{-3.2}{$\Pra -(\id + \id)$}{usa $E \pra \id$}
+\node[painel,text width=6.2cm,font=\scriptsize,text=cinza] at (7.6,-3.88) {Em vermelho, os nós criados no passo. As folhas, lidas da esquerda para a direita, dão a forma sentencial. A derivação mais à direita do quadro anterior chega a esta mesma árvore.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.2.5, Exemplo 4.11 e Figura 4.5 (duas árvores para id + id * id).
+\begin{frame}[fragile]{Ambiguidade}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\begin{scope}[arv,level distance=8mm,level 1/.style={sibling distance=11mm},level 2/.style={sibling distance=7mm}]
+\node at (2.0,0) {$E$} child{node{$E$} child{node{$\id$}}} child{node{$+$}}
+  child{node[text=cverde]{$\boldsymbol{E}$} child{node{$E$} child{node{$\id$}}} child{node{$*$}} child{node{$E$} child{node{$\id$}}}};
+\onslide<2->
+\node at (6.9,0) {$E$} child{node[text=vermelho]{$\boldsymbol{E}$} child{node{$E$} child{node{$\id$}}} child{node{$+$}} child{node{$E$} child{node{$\id$}}}}
+  child{node{$*$}} child{node{$E$} child{node{$\id$}}};
+\onslide<1->
+\end{scope}
+\node[font=\footnotesize,align=center] at (2.3,-3.4) {$\id + (\id * \id)$\\[.5mm]{\scriptsize\color{cverde}\bfseries a multiplicação é feita antes}};
+\onslide<2->
+\node[font=\footnotesize,align=center] at (6.6,-3.4) {$(\id + \id) * \id$\\[.5mm]{\scriptsize\color{vermelho}\bfseries a soma é feita antes}};
+\onslide<1->
+\node[painel,text width=4.3cm] at (9.9,.2) {\rot{Sentença}\enspace $\id + \id * \id$\\[2mm]
+  \rot{Gramática $G_3$}\\[.5mm]$E \pra E + E \mid E * E \mid (\,E\,) \mid \id$\\[3mm]
+  {\scriptsize Uma gramática é \textbf{ambígua} se alguma sentença tem mais de uma árvore de derivação.}\\[2mm]
+  {\scriptsize\color{cinza}Saídas: reescrever a gramática (Parte 2) ou usar regras que escolhem uma das árvores (Parte 7).}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.2.7, Exemplo 4.13 e Figura 3.24 (NFA para (a|b)*abb).
+

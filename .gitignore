@@ -1,0 +1,29 @@
+# auxiliares do LaTeX
+slides/*.aux
+slides/*.fdb_latexmk
+slides/*.fls
+slides/*.log
+slides/*.nav
+slides/*.out
+slides/*.snm
+slides/*.toc
+slides/*.vrb
+slides/*.synctex.gz
+
+# versão web (fica só na máquina)
+motion/
+
+# capturas de conferência
+gslides/saida/_cap/
+gslides/ref/
+__pycache__/
+
+# material que não é do repositório
+/*.pdf
+/*.zip
+/*.png
+*:Zone.Identifier
+
+# só o deck completo fica versionado
+gslides/saida/*
+!gslides/saida/seminario.pptx

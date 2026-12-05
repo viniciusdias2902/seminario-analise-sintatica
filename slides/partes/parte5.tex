@@ -1,0 +1,331 @@
+% Parte 5: seção 4.6 (Introdução à análise LR simples: SLR), p. 154-165.
+
+\abreparte{5}{Análise LR simples: SLR}{4.6}{154 a 165}{\apresentacinco}{%
+\topico{As funções CLOSURE e GOTO}
+\topico{O autômato LR(0)}
+\topico{O algoritmo de análise LR}
+\topico{Construção da tabela SLR}
+\topico{Limites do SLR}}
+
+% Itens que não são do núcleo (acrescentados pelo CLOSURE) aparecem em cinza.
+\newcommand{\nk}[1]{\textcolor{cinza}{#1}}
+
+% ---------------------------------------------------------------------------
+% Seção 4.6.1.
+
+
+% ---------------------------------------------------------------------------
+% Seção 4.6.2 (itens LR(0)).
+
+
+% ---------------------------------------------------------------------------
+% Seção 4.6.2 (gramática estendida e CLOSURE), Exemplo 4.40.
+\begin{frame}[fragile]{As funções CLOSURE e GOTO}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=4.4cm] at (0,.5) {\rot{Gramática estendida}\\[.5mm]
+  {\scriptsize Acrescenta-se $E' \pra E$. Reduzir por ela significa aceitar.}\\[1.5mm]
+  $\begin{array}{@{}r@{\;\pra\;}l@{}} {\color{vermelho}E'} & {\color{vermelho}E}\\ E & E + T \mid T\\ T & T * F \mid F\\ F & (\,E\,) \mid \id\end{array}$\\[3mm]
+  \rot{Regra do CLOSURE}\\[.5mm]
+  {\scriptsize Se $A \pra \alpha \pto B \beta$ está no conjunto, acrescente $B \pra \pto \gamma$ para cada produção de $B$. Repita até não entrar mais nada.}};
+\newcommand{\cj}[5]{\node[estado,text width=2.15cm,anchor=north west,font=\fontsize{8}{10.2}\selectfont,#5] (c#1) at (#2,-.35) {#4};
+  \node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (#2,-.2) {#3};}
+\cj{1}{5.0}{CLOSURE: estado $I_0$}{$E' \pra \pto E$\\ \textcolor{vermelho}{$E \pra \pto E + T$}\\ \textcolor{vermelho}{$E \pra \pto T$}\\ \textcolor{vermelho}{$T \pra \pto T * F$}\\ \textcolor{vermelho}{$T \pra \pto F$}\\ \textcolor{vermelho}{$F \pra \pto (\,E\,)$}\\ \textcolor{vermelho}{$F \pra \pto \id$}}{}
+\onslide<2->
+\cj{2}{8.35}{Estado $I_1$}{$E' \pra E \pto$\\ $E \pra E \pto {\color{vermelho}\boldsymbol{+}}\, T$}{}
+\cj{3}{11.75}{GOTO($I_1$, $+$) $= I_6$}{$E \pra E + \pto T$\\ \nk{$T \pra \pto T * F$}\\ \nk{$T \pra \pto F$}\\ \nk{$F \pra \pto (\,E\,)$}\\ \nk{$F \pra \pto \id$}}{draw=cverde}
+\draw[seta] (c2.east)--node[above,font=\footnotesize\bfseries,text=vermelho]{$+$}(c2.east -| c3.west);
+\node[painel,text width=9.0cm,font=\scriptsize] at (5.0,-3.65) {\textbf{GOTO($I$, $X$):} nos itens de $I$ com o ponto antes de $X$, passe o ponto para depois de $X$ e aplique CLOSURE (em cinza). É a transição do autômato ao ler $X$.\\[1mm]
+  {\color{cinza}Autômato inteiro: comece em $I_0$ e calcule GOTO para cada estado e símbolo, até não surgir estado novo.}};
+\onslide<1->
+\node[painel,text width=9.0cm,font=\scriptsize] at (5.0,-3.2) {\textbf{CLOSURE:} em vermelho, os itens acrescentados ao núcleo $E' \pra \pto E$.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.31 (autômato LR(0) para a gramática de expressões (4.1)).
+\begin{frame}[fragile]{O autômato LR(0) da gramática de expressões}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  es/.style={estado,text width=1.75cm,anchor=north west,font=\fontsize{6.6}{8}\selectfont},
+  st/.style={font=\fontsize{6}{7}\selectfont,text=cinza,anchor=north west,inner sep=0pt}]
+% coluna A
+\node[es] (I0) at (0,0) {$E' \pra \pto E$\\ \nk{$E \pra \pto E + T$}\\ \nk{$E \pra \pto T$}\\ \nk{$T \pra \pto T * F$}\\ \nk{$T \pra \pto F$}\\ \nk{$F \pra \pto (\,E\,)$}\\ \nk{$F \pra \pto \id$}}; \etq{I0}{0}
+\onslide<2->
+\node[es] (I4) at (0,-2.8) {$F \pra (\pto E\,)$\\ \nk{$E \pra \pto E + T$}\\ \nk{$E \pra \pto T$}\\ \nk{$T \pra \pto T * F$}\\ \nk{$T \pra \pto F$}\\ \nk{$F \pra \pto (\,E\,)$}\\ \nk{$F \pra \pto \id$}}; \etq{I4}{4}
+% coluna B
+\node[es] (I1) at (3.5,0) {$E' \pra E \pto$\\ $E \pra E \pto + T$}; \etq{I1}{1}
+\node[es] (I2) at (3.5,-1.25) {$E \pra T \pto$\\ $T \pra T \pto * F$}; \etq{I2}{2}
+\node[es] (I3) at (3.5,-2.5) {$T \pra F \pto$}; \etq{I3}{3}
+\node[es] (I5) at (3.5,-3.45) {$F \pra \id \pto$}; \etq{I5}{5}
+% coluna C
+\onslide<3->
+\node[es] (I6) at (7.3,0) {$E \pra E + \pto T$\\ \nk{$T \pra \pto T * F$}\\ \nk{$T \pra \pto F$}\\ \nk{$F \pra \pto (\,E\,)$}\\ \nk{$F \pra \pto \id$}}; \etq{I6}{6}
+\node[es] (I7) at (7.3,-2.15) {$T \pra T * \pto F$\\ \nk{$F \pra \pto (\,E\,)$}\\ \nk{$F \pra \pto \id$}}; \etq{I7}{7}
+\node[es] (I8) at (7.3,-3.75) {$E \pra E \pto + T$\\ $F \pra (\,E \pto )$}; \etq{I8}{8}
+% coluna D
+\onslide<4->
+\node[es] (I9) at (11.9,-.42) {$E \pra E + T \pto$\\ $T \pra T \pto * F$}; \etq{I9}{9}
+\node[es] (I10) at (11.9,-2.43) {$T \pra T * F \pto$}; \etq{I10}{10}
+\node[es] (I11) at (11.9,-3.89) {$F \pra (\,E\,) \pto$}; \etq{I11}{11}
+% transições desenhadas
+\onslide<2->
+\draw[aresta] ([yshift=7mm]I0.east)--node[rotulo,pos=.5]{$E$}(I1.west);
+\draw[aresta] ([yshift=0mm]I0.east)--node[rotulo,pos=.5]{$T$}(I2.west);
+\draw[aresta] ([yshift=-5.5mm]I0.east)--node[rotulo,pos=.5]{$F$}(I3.west);
+\draw[aresta] ([yshift=-9.5mm]I0.east)--node[rotulo,pos=.5]{$\id$}(I5.west);
+\draw[aresta] ([xshift=4mm]I0.south)--node[rotulo,pos=.5,right=1pt]{$($}([xshift=4mm]I4.north);
+\onslide<3->
+\draw[aresta] (I1.east)--node[rotulo,pos=.5]{$+$}(I1.east -| I6.west);
+\draw[aresta] (I2.east)--node[rotulo,pos=.5]{$*$}(I7.west);
+\draw[aresta] (I4.east |- I8.west)--node[rotulo,pos=.5]{$E$}(I8.west);
+\onslide<4->
+\draw[aresta] (I6.east)--node[rotulo,pos=.5]{$T$}(I6.east -| I9.west);
+\draw[aresta] (I7.east)--node[rotulo,pos=.5]{$F$}(I7.east -| I10.west);
+\draw[aresta] (I8.east)--node[rotulo,pos=.5]{$)$}(I8.east -| I11.west);
+\draw[aresta] (I9.south west)--node[rotulo,pos=.5]{$*$}(I7.north east);
+% transições para estados já desenhados
+\node[st] at (9.45,-.12) {$F$: $I_3$\enspace $($: $I_4$\enspace $\id$: $I_5$};
+\node[st] at (9.45,-3.0) {$($: $I_4$\enspace $\id$: $I_5$};
+\node[st] at (9.45,-4.45) {$+$: $I_6$};
+\onslide<3->
+\node[st] at (2.2,-4.45) {$T$: $I_2$\enspace $F$: $I_3$\enspace $($: $I_4$\enspace $\id$: $I_5$};
+\onslide<1->
+\node[st,text width=4.9cm,align=left] at (2.2,-4.8) {Em cinza: itens acrescentados pelo CLOSURE. Texto solto ao lado de um estado: transições para estados já desenhados.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.6.2 (uso do autômato LR(0)) e Figura 4.34.
+\begin{frame}[fragile]{Uso do autômato LR(0) na análise}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=13.8cm] at (0,.75) {A pilha guarda \textbf{estados}, não símbolos. O estado do topo resume tudo o que está abaixo dele.};
+% #1 x, #2 título
+\newcommand{\pil}[6]{\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (#1,-.05) {#2};
+  \foreach \t/\c [count=\i from 0] in {#3} {\draw[\c,line width=.8pt] (#1+\i*.72,-.9) rectangle ++(.72,.62); \node[text=\c] at (#1+\i*.72+.36,-.59) {\t};}
+  \foreach \t [count=\i from 0] in {#4} {\node[font=\scriptsize,text=cinza] at (#1+\i*.72+.36,-1.15) {\t};}
+  \node[anchor=north west,font=\scriptsize,inner sep=0pt,text width=#5,align=left] at (#1,-1.5) {#6};}
+\pil{0}{Antes: \textit{handle} $T * F$ no topo}{0/acento,2/vermelho,7/vermelho,10/vermelho}{\$,$T$,$*$,$F$}{3.6cm}{O estado 10 contém $T \pra T * F \pto$: hora de reduzir.}
+\onslide<2->
+\draw[seta] (3.4,-.59)--(4.6,-.59);
+\pil{4.9}{1. Desempilha 3 estados}{0/acento}{\$}{3.6cm}{Um estado para cada símbolo do corpo $T * F$. O estado 0 fica exposto.}
+\onslide<3->
+\draw[seta] (6.3,-.59)--(9.5,-.59);
+\pil{9.8}{2. Empilha GOTO(0, $T$) $= 2$}{0/acento,2/cverde}{\$,$T$}{3.6cm}{A transição de $I_0$ com $T$ leva a $I_2$. A redução terminou.}
+\onslide<1->
+\node[nota,text width=6.4cm,minimum height=1.5cm,anchor=north west,fill=claranja!18] at (0,-2.6) {{\bfseries\color{claranja!75!black}\textit{Shift}}\\[.4mm]{\scriptsize Se o estado do topo tem transição com o próximo \textit{token} $a$, empilha o estado de destino e avança a entrada.}};
+\node[nota,text width=6.4cm,minimum height=1.5cm,anchor=north west] at (7.4,-2.6) {{\bfseries\color{acento}\textit{Reduce}}\\[.4mm]{\scriptsize Se o estado do topo tem um item completo $A \pra \beta \pto$: desempilha $|\beta|$ estados e empilha GOTO(estado exposto, $A$).}};
+\end{tikzpicture}
+
+\vspace{1mm}
+\legenda{E quando o estado permite as duas coisas, como $I_2$? É aí que entra o \textit{lookahead}: a tabela SLR.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.35 (modelo de um analisador LR) e Seção 4.6.3.
+\begin{frame}[fragile]{Estrutura do analisador LR}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% entrada
+\foreach \t [count=\i from 0] in {a_1,\cdots,a_i,\cdots,a_n,\$} {\draw[cinza] (2.3+\i*.66,0) rectangle ++(.66,.55); \node[font=\scriptsize] at (2.3+\i*.66+.33,.275) {$\t$};}
+\node[anchor=east,font=\scriptsize,text=cinza] at (2.2,.275) {entrada};
+% pilha
+\foreach \t [count=\i from 0] in {s_m,s_{m-1},\cdots,s_0} {\draw[cinza] (0,-1.5-\i*.55) rectangle ++(.95,.55); \node[font=\scriptsize] at (.475,-1.225-\i*.55) {$\t$};}
+\node[font=\scriptsize,text=cinza,anchor=south] at (.475,-.92) {pilha};
+\node[font=\tiny,text=cinza,anchor=north] at (.475,-3.15) {estados};
+% programa e tabelas
+\node[cheia,text width=2.5cm,minimum height=1.0cm] (prog) at (3.95,-1.5) {\textbf{Programa de análise LR}};
+\node[caixa,text width=1.15cm,minimum height=.8cm] (act) at (3.2,-3.35) {ACTION};
+\node[caixa,text width=1.15cm,minimum height=.8cm] (got) at (4.7,-3.35) {GOTO};
+\draw[seta] (prog.north)--++(0,.5) -| (3.95,-.02);
+\draw[seta] (prog.west)--(1.0,-1.225);
+\draw[seta] (prog.south -| act)--(act); \draw[seta] (prog.south -| got)--(got);
+\draw[seta] (prog.east)--node[above,font=\scriptsize,text=cinza]{saída}++(.9,0);
+\node[font=\scriptsize,text=cinza,anchor=north west,inner sep=0pt,text width=5.9cm,align=left] at (0,-4.1) {Todos os analisadores LR (SLR, LALR, LR canônico) usam este mesmo programa. Só as tabelas mudam.};
+
+\draw[cinzaclaro,line width=.8pt] (6.6,.6)--(6.6,-5.0);
+\node[painel] at (7.0,.55) {\rot{ACTION[$s$, $a$]}\enspace {\scriptsize $s$: estado do topo\enspace $a$: \textit{token} atual}};
+\newcommand{\caso}[4]{\node[nota,text width=6.8cm,anchor=north west,fill=#4] at (7.0,#1) {{\bfseries #2}\enspace{\scriptsize #3}};}
+\caso{-.05}{\textit{shift} $j$}{Empilha o estado $j$ e avança a entrada.}{claranja!18}
+\caso{-.85}{\textit{reduce} $A \pra \beta$}{Desempilha $|\beta|$ estados; com o estado $t$ que ficou no topo, empilha GOTO[$t$, $A$].}{cinzaclaro!55}
+\caso{-2.05}{\textit{accept}}{A análise terminou com sucesso.}{cverde!14}
+\caso{-2.85}{erro}{Célula vazia: erro de sintaxe.}{vermelho!10}
+\node[painel] at (7.0,-3.75) {\rot{GOTO[$s$, $A$]}};
+\node[painel,text width=6.9cm,font=\scriptsize] at (7.0,-4.2) {O estado para onde ir depois de reduzir para o não-terminal $A$. São as transições do autômato com não-terminais.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Algoritmo 4.46 (construção da tabela SLR) e Exemplo 4.47.
+\begin{frame}[fragile]{Construção da tabela SLR}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\regra}[4]{\node[nota,text width=6.5cm,anchor=north west,fill=#4] at (0,#1) {{\bfseries #2}\\[.3mm]{\scriptsize #3}};}
+\regra{.6}{1. \textit{Shift}}{Se $A \pra \alpha \pto a \beta$ está em $I_i$ e GOTO($I_i$, $a$) $= I_j$, com $a$ terminal: ACTION[$i$, $a$] $=$ \textit{shift} $j$.}{claranja!18}
+\onslide<2->
+\regra{-.75}{2. \textit{Reduce}}{Se $A \pra \alpha \pto$ está em $I_i$: ACTION[$i$, $a$] $=$ \textit{reduce} $A \pra \alpha$ para todo $a$ em \textbf{FOLLOW($A$)}.}{cinzaclaro!55}
+\onslide<3->
+\regra{-2.1}{3. \textit{Accept}}{Se $S' \pra S \pto$ está em $I_i$: ACTION[$i$, \$] $=$ \textit{accept}.}{cverde!14}
+\onslide<4->
+\regra{-3.1}{4. GOTO}{Se GOTO($I_i$, $A$) $= I_j$, com $A$ não-terminal: GOTO[$i$, $A$] $= j$.}{cinzaclaro!55}
+\node[painel,font=\scriptsize,text=vermelho,text width=6.6cm] at (0,-4.72) {Célula com duas ações: a gramática não é SLR(1).};
+
+\onslide<1->
+\draw[cinzaclaro,line width=.8pt] (7.1,.7)--(7.1,-5.0);
+\node[painel] at (7.5,.6) {\rot{Exemplo: a linha do estado 2}};
+\node[estado,text width=2.2cm,anchor=north west,font=\fontsize{9}{12}\selectfont] (I2) at (7.5,-.3) {$E \pra T \pto$\\ $T \pra T \pto * F$}; \etq{I2}{2}
+\node[painel,text width=3.6cm,font=\scriptsize] at (10.4,-.1) {\textbf{Item completo} $E \pra T \pto$:\\ FOLLOW($E$) $= \{+,\ ),\ \$\}$\\ reduz por $E \pra T$ (produção 2) nessas três colunas.};
+\node[painel,text width=6.3cm,font=\scriptsize] at (7.5,-1.6) {\textbf{Ponto antes de $*$} em $T \pra T \pto * F$, e GOTO($I_2$, $*$) $= I_7$: \textit{shift} 7 na coluna $*$.};
+\node[anchor=north west,inner sep=0pt] at (7.5,-2.6) {\scriptsize\renewcommand{\arraystretch}{1.35}\arrayrulecolor{cinzaclaro}
+\begin{tabular}{c|c|c|c|c|c|c}
+\rowcolor{cinzaclaro!55}\textbf{Estado} & $\id$ & $+$ & $*$ & $($ & $)$ & \$\\\hline
+\textbf{2} & & \cellcolor{acento!12}r2 & \cellcolor{claranja!22}s7 & & \cellcolor{acento!12}r2 & \cellcolor{acento!12}r2\\
+\end{tabular}};
+\node[painel,text width=6.3cm,font=\scriptsize,text=cinza] at (7.5,-3.85) {É assim que o SLR responde à dúvida da Parte 4: com $T$ no topo, reduz para $E$ só se o próximo \textit{token} puder vir depois de um $E$; se for $*$, transfere.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.37 (tabela de análise SLR para a gramática de expressões).
+\begin{frame}[fragile]{A tabela SLR da gramática de expressões}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.66\textwidth}
+\centering
+{\scriptsize\renewcommand{\arraystretch}{1.0}\arrayrulecolor{cinzaclaro}\setlength{\tabcolsep}{2.1mm}
+\newcommand{\sft}[1]{\cellcolor{claranja!22}s#1}
+\newcommand{\rdc}[1]{\cellcolor{acento!12}r#1}
+\begin{tabular}{>{\bfseries}c|c|c|c|c|c|c||c|c|c}
+\rowcolor{cinzaclaro!55} & \multicolumn{6}{c||}{\textbf{ACTION}} & \multicolumn{3}{c}{\textbf{GOTO}}\\
+\rowcolor{cinzaclaro!55}Estado & $\id$ & $+$ & $*$ & $($ & $)$ & \$ & $E$ & $T$ & $F$\\\hline
+0 & \sft5 & & & \sft4 & & & 1 & 2 & 3\\\hline
+1 & & \sft6 & & & & \cellcolor{cverde!22}acc & & & \\\hline
+2 & & \rdc2 & \sft7 & & \rdc2 & \rdc2 & & & \\\hline
+3 & & \rdc4 & \rdc4 & & \rdc4 & \rdc4 & & & \\\hline
+4 & \sft5 & & & \sft4 & & & 8 & 2 & 3\\\hline
+5 & & \rdc6 & \rdc6 & & \rdc6 & \rdc6 & & & \\\hline
+6 & \sft5 & & & \sft4 & & & & 9 & 3\\\hline
+7 & \sft5 & & & \sft4 & & & & & 10\\\hline
+8 & & \sft6 & & & \sft{11} & & & & \\\hline
+9 & & \rdc1 & \sft7 & & \rdc1 & \rdc1 & & & \\\hline
+10 & & \rdc3 & \rdc3 & & \rdc3 & \rdc3 & & & \\\hline
+11 & & \rdc5 & \rdc5 & & \rdc5 & \rdc5 & & & \\
+\end{tabular}}
+\end{column}
+\begin{column}{.3\textwidth}
+\rot{Produções numeradas}
+
+\vspace{1mm}
+{\footnotesize
+$\begin{array}{@{}l@{\quad}r@{\;\pra\;}l@{}}
+(1) & E & E + T\\ (2) & E & T\\ (3) & T & T * F\\ (4) & T & F\\ (5) & F & (\,E\,)\\ (6) & F & \id\end{array}$}
+
+\vspace{3mm}
+\rot{Como ler}
+
+\vspace{1mm}
+{\scriptsize
+\colorbox{claranja!22}{s5}\enspace \textit{shift} e empilha o estado 5\\[1mm]
+\colorbox{acento!12}{r2}\enspace reduz pela produção 2\\[1mm]
+\colorbox{cverde!22}{acc}\enspace aceita\\[1mm]
+vazio\enspace erro de sintaxe}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.38 (movimentos do analisador LR para id * id + id).
+\begin{frame}[fragile]{Exemplo: análise de $\id * \id + \id$}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.64\textwidth}
+{\scriptsize\renewcommand{\arraystretch}{1.02}\arrayrulecolor{cinza}
+\newcommand{\sh}[1]{\textcolor{claranja!75!black}{\textit{shift} #1}}
+\newcommand{\rdz}[1]{\textcolor{acento}{reduz por $#1$}}
+\begin{tabular}{@{}>{\color{cinza}}r@{\quad}l@{\quad}l@{\quad}r@{\quad}l@{}}
+ & \textbf{Pilha} & \textbf{Símbolos} & \textbf{Entrada} & \textbf{Ação}\\\hline
+\onslide<1->1 & 0 & & $\id * \id + \id\,\$$ & \sh{5}\\
+\onslide<1->2 & 0 5 & $\id$ & $* \id + \id\,\$$ & \rdz{F \pra \id}\\
+\onslide<1->3 & 0 3 & $F$ & $* \id + \id\,\$$ & \rdz{T \pra F}\\
+\onslide<2->4 & 0 2 & $T$ & $* \id + \id\,\$$ & \sh{7}\\
+\onslide<2->5 & 0 2 7 & $T\,*$ & $\id + \id\,\$$ & \sh{5}\\
+\onslide<2->6 & 0 2 7 5 & $T * \id$ & $+ \id\,\$$ & \rdz{F \pra \id}\\
+\onslide<2->7 & 0 2 7 10 & $T * F$ & $+ \id\,\$$ & \rdz{T \pra T * F}\\
+\onslide<3->8 & 0 2 & $T$ & $+ \id\,\$$ & \rdz{E \pra T}\\
+\onslide<3->9 & 0 1 & $E$ & $+ \id\,\$$ & \sh{6}\\
+\onslide<4->10 & 0 1 6 & $E\,+$ & $\id\,\$$ & \sh{5}\\
+\onslide<4->11 & 0 1 6 5 & $E + \id$ & $\$$ & \rdz{F \pra \id}\\
+\onslide<4->12 & 0 1 6 3 & $E + F$ & $\$$ & \rdz{T \pra F}\\
+\onslide<4->13 & 0 1 6 9 & $E + T$ & $\$$ & \rdz{E \pra E + T}\\
+\onslide<5->14 & 0 1 & $E$ & $\$$ & \textcolor{cverde}{\textbf{aceita}}\\
+\onslide<1->
+\end{tabular}}
+\end{column}
+\begin{column}{.33\textwidth}
+\rot{Como cada linha é decidida}
+
+\vspace{1mm}
+{\scriptsize
+\textbf{Linha 1:} ACTION[0, $\id$] $=$ s5.\\[1.2mm]
+\textbf{Linha 2:} ACTION[5, $*$] $=$ r6. Sai o estado 5; fica o 0; GOTO[0, $F$] $= 3$.\\[1.2mm]
+\textbf{Linha 4:} ACTION[2, $*$] $=$ s7: transfere.\\[1.2mm]
+\textbf{Linha 8:} ACTION[2, $+$] $=$ r2: mesmo estado 2, outro \textit{token}, outra ação.\\[1.2mm]
+\textbf{Linha 13:} saem 3 estados (6, 9 e antes o 1); GOTO[0, $E$] $= 1$.\\[2.5mm]
+{\color{cinza}A coluna Símbolos é só para acompanhar: o analisador real guarda apenas os estados.}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Exemplo 4.48 e gramática (4.49): não ambígua, mas não SLR(1).
+\begin{frame}[fragile]{Gramática que não é SLR(1)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=3.9cm] at (0,.6) {\rot{Gramática de atribuições}\\[.5mm]
+  {\scriptsize atribuições com ponteiros: $L$ é lado esquerdo, $R$ é lado direito}\\[1.5mm]
+  $\begin{array}{@{}r@{\;\pra\;}l@{}} S & L = R \mid R\\ L & *\,R \mid \id\\ R & L\end{array}$\\[2.5mm]
+  {\scriptsize\textbf{Não é ambígua.}}};
+\node[estado,text width=2.3cm,anchor=north west,font=\fontsize{9}{12}\selectfont] (I2) at (4.9,-.1) {$S \pra L \pto = R$\\ $R \pra L \pto$}; \etq{I2}{2}
+\node[cartao,text width=4.3cm,minimum height=1.35cm,draw=claranja] (sh) at (9.3,.55) {};
+\node[painel,text width=4.3cm,font=\scriptsize] at (9.5,.38) {{\bfseries\color{claranja!75!black}Regra 1}\\ ponto antes de $=$:\\ ACTION[2, $=$] $=$ \textit{shift} 6};
+\node[cartao,text width=4.3cm,minimum height=1.35cm,draw=acento] (rd) at (9.3,-1.15) {};
+\node[painel,text width=4.3cm,font=\scriptsize] at (9.5,-1.32) {{\bfseries\color{acento}Regra 2}\\ $R \pra L \pto$ e $=$ está em FOLLOW($R$):\\ ACTION[2, $=$] $=$ reduz $R \pra L$};
+\draw[seta] ([yshift=2mm]I2.east)--(9.25,-.1); \draw[seta] ([yshift=-2mm]I2.east)--(9.25,-1.8);
+\node[fill=vermelho!12,draw=vermelho,line width=.8pt,rounded corners=2pt,anchor=north west,inner sep=1.5mm,text width=4.0cm,align=left,font=\scriptsize] at (4.9,-1.85) {\textbf{\color{vermelho}Conflito \textit{shift/reduce}} na célula ACTION[2, $=$].};
+\node[nota,text width=13.4cm,anchor=north west] at (0,-3.15) {{\bfseries\color{acento}Origem do conflito}\\[.4mm]
+  {\scriptsize FOLLOW($R$) contém $=$ porque existe $S \Pra L = R \Pra *R = R$. Mas, no estado 2, a pilha tem só $L$: reduzir daria a forma $R = \cdots$, que nunca aparece em uma derivação. FOLLOW junta todos os contextos de $R$ em um conjunto só; o estado 2 precisava saber que, \textbf{neste} contexto, depois de $R$ só pode vir \$. Guardar esse contexto dentro do estado é a ideia do LR(1), na Parte 6.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.6.5 (prefixos viáveis).
+
+\begin{frame}[fragile]{Prefixos viáveis}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=13.8cm] at (0,.9) {\rot{Prefixo viável}\enspace Um prefixo de uma forma sentencial à direita que pode aparecer na pilha: ele nunca passa do fim do \textit{handle}.};
+\node[painel,font=\scriptsize,text=cinza] at (0,-.05) {Exemplo: $E \stackrel{*}{\Pra} F * \id \Pra (E) * \id$. Na forma sentencial $(E) * \id$, o \textit{handle} é $(E)$.};
+% fita
+\foreach \t [count=\i from 0] in {{(},E,{)},*,\id} {\draw[cinza,line width=.8pt] (.4+\i*.9,-1.85) rectangle ++(.9,.7); \node[font=\normalsize] at (.4+\i*.9+.45,-1.5) {$\t$};}
+\draw[vermelho,line width=1pt] (.4,-1.05)--(.4,-.95)--(3.1,-.95)--(3.1,-1.05);
+\node[font=\scriptsize\bfseries,text=vermelho,anchor=south] at (1.75,-.95) {\textit{handle}};
+% prefixos
+\newcommand{\pref}[4]{\node[anchor=west,inner sep=0pt] at (6.0,#1) {#2};
+  \node[anchor=west,inner sep=0pt,font=\scriptsize\bfseries,text=#4] at (8.0,#1) {#3};}
+\pref{-.75}{$($}{viável}{cverde}
+\pref{-1.2}{$(E$}{viável}{cverde}
+\pref{-1.65}{$(E)$}{viável: o \textit{handle} está completo no topo}{cverde}
+\pref{-2.1}{$(E)\,*$}{não é viável: passou do fim do \textit{handle}}{vermelho}
+\node[font=\scriptsize,text=cinza,anchor=west,inner sep=0pt] at (.4,-2.25) {pilha cresce para a direita};
+
+\node[nota,text width=13.6cm,anchor=north west] at (0,-2.85) {{\bfseries\color{acento}Teorema}\\[.4mm]{\scriptsize O autômato LR(0) reconhece exatamente os prefixos viáveis. O estado alcançado depois de ler um prefixo viável contém os \textbf{itens válidos} para ele: se algum tem o ponto no fim, pode ser hora de reduzir; senão, \textit{shift}.}};
+\end{tikzpicture}
+\end{frame}

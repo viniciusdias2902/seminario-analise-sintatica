@@ -1,0 +1,288 @@
+% Parte 4: seção 4.5 (Análise ascendente), p. 149-153.
+
+\abreparte{4}{Análise sintática ascendente}{4.5}{149 a 153}{\apresentaquatro}{%
+\topico{Visão geral da análise ascendente}
+\topico{Reduções e derivação mais à direita}
+\topico{O \textit{handle} e a sua poda}
+\topico{O analisador \textit{shift-reduce}}
+\topico{Conflitos \textit{shift/reduce} e \textit{reduce/reduce}}
+\topico{Analisadores LR e itens LR(0)}}
+
+% ---------------------------------------------------------------------------
+% Figura 4.25 (análise ascendente para id * id), com a gramática (4.1).
+\begin{frame}[fragile]{Análise sintática ascendente}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,n/.style={inner sep=2pt,font=\normalsize}]
+\useasboundingbox (0,-4.9) rectangle (14.2,.6);
+% Um passo por slide: em vermelho, o nó criado naquele passo.
+\newcommand{\liga}[3]{\only<#3->{\draw[cinza,line width=.6pt] (#1)--(#2);}}
+% #1 nome, #2 x, #3 y, #4 rótulo, #5 passo em que nasce, #6 passo seguinte
+\newcommand{\nn}[6]{\only<#5>{\node[n,text=vermelho] (#1) at (#2,#3) {$\boldsymbol{#4}$};}\only<#6->{\node[n] (#1) at (#2,#3) {$#4$};}}
+\node[n] (a) at (1.9,-4.0) {$\id$}; \node[n] (m) at (3.5,-4.0) {$*$}; \node[n] (b) at (5.1,-4.0) {$\id$};
+\nn{F1}{1.9}{-3.0}{F}{2}{3} \liga{F1}{a}{2}
+\nn{T1}{1.9}{-2.0}{T}{3}{4} \liga{T1}{F1}{3}
+\nn{F2}{5.1}{-2.0}{F}{4}{5} \liga{F2}{b}{4}
+\nn{T2}{3.5}{-1.0}{T}{5}{6} \liga{T2}{T1}{5} \liga{T2}{m}{5} \liga{T2}{F2}{5}
+\only<6>{\node[n,text=vermelho] (E) at (3.5,0) {$\boldsymbol{E}$};} \liga{E}{T2}{6}
+\draw[cinzaclaro,line width=.8pt] (7.1,.5)--(7.1,-4.8);
+\node[painel] at (7.6,.35) {\rot{Reduções para $\id * \id$}\enspace{\scriptsize\color{cinza}gramática $G_1$}};
+% #1 passo, #2 y, #3 produção usada, #4 raízes das subárvores depois do passo
+\newcommand{\ds}[4]{\only<#1->{\node[painel,font=\footnotesize] at (8.1,#2) {\makebox[2.6cm][l]{#3}\makebox[1.6cm][l]{#4}};}%
+  \only<#1>{\node[text=vermelho,font=\scriptsize,anchor=west,inner sep=0pt] at (7.6,#2-.17) {$\blacktriangleright$};}}
+\node[painel,font=\scriptsize,text=cinza] at (8.1,-.3) {\makebox[2.6cm][l]{produção usada}\makebox[1.6cm][l]{o que resta}};
+\ds{1}{-.75}{{\scriptsize\color{cinza}entrada}}{$\id * \id$}
+\ds{2}{-1.25}{$F \pra \id$}{$F * \id$}
+\ds{3}{-1.75}{$T \pra F$}{$T * \id$}
+\ds{4}{-2.25}{$F \pra \id$}{$T * F$}
+\ds{5}{-2.75}{$T \pra T * F$}{$T$}
+\ds{6}{-3.25}{$E \pra T$}{$E$}
+\node[painel,text width=6.2cm,font=\scriptsize,text=cinza] at (7.6,-3.9) {Cada passo é uma \textbf{redução}: a subcadeia que casa com o corpo de uma produção é trocada pela cabeça. Termina quando resta só o símbolo inicial $E$.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.5.1 (reduções) e derivação mais à direita correspondente.
+\begin{frame}[fragile]{Reduções e derivação mais à direita}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\fs}[3]{\node[caixa,minimum width=1.75cm,minimum height=.8cm,draw=#3] (s#1) at (#1*2.4+.9,0) {#2};}
+\fs{0}{$\id * \id$}{cinzaclaro} \fs{1}{$F * \id$}{cinzaclaro} \fs{2}{$T * \id$}{cinzaclaro} \fs{3}{$T * F$}{cinzaclaro} \fs{4}{$T$}{cinzaclaro} \fs{5}{$E$}{acento}
+\foreach \a/\b/\p in {0/1/{F \pra \id},1/2/{T \pra F},2/3/{F \pra \id},3/4/{T \pra T * F},4/5/{E \pra T}}
+  \draw[seta,claranja] ([yshift=1.6mm]s\a.east)--([yshift=1.6mm]s\b.west);
+\foreach \a/\b in {0/1,1/2,2/3,3/4,4/5}
+  \draw[seta,cazul] ([yshift=-1.6mm]s\b.west)--([yshift=-1.6mm]s\a.east);
+\node[anchor=south west,font=\scriptsize\bfseries,text=claranja!75!black,inner sep=0pt] at (0,.65) {O analisador ascendente anda neste sentido: reduções};
+\node[anchor=north east,font=\scriptsize\bfseries,text=cazul,inner sep=0pt] at (13.8,-.65) {A derivação mais à direita anda neste: $E \Pra T \Pra T * F \Pra T * \id \Pra F * \id \Pra \id * \id$};
+\draw[seta,claranja,line width=1.2pt] (0,.52)--(13.8,.52);
+\draw[seta,cazul,line width=1.2pt] (13.8,-.52)--(0,-.52);
+
+\node[nota,text width=4.1cm,minimum height=1.95cm,anchor=north west] at (0,-1.75) {{\bfseries\color{acento}O que é reduzir}\\[.5mm]{\scriptsize Trocar uma subcadeia igual ao corpo de uma produção pelo não-terminal da cabeça. É o inverso de um passo de derivação.}};
+\node[nota,text width=4.1cm,minimum height=1.95cm,anchor=north west] at (4.75,-1.75) {{\bfseries\color{acento}As duas decisões}\\[.5mm]{\scriptsize \textbf{Quando} reduzir (ou ler mais entrada)?\\[.5mm]\textbf{Qual} produção usar na redução?}};
+\node[nota,text width=4.1cm,minimum height=1.95cm,anchor=north west] at (9.5,-1.75) {{\bfseries\color{acento}Derivação mais à direita}\\[.5mm]{\scriptsize A entrada é lida da esquerda para a direita, então as primeiras reduções acontecem à esquerda: são os últimos passos da derivação.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.5.2, Figura 4.26 (handles durante a análise de id1 * id2) e Figura 4.27.
+\begin{frame}[fragile]{\textit{Handles}}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.53\textwidth}
+{\footnotesize\renewcommand{\arraystretch}{1.25}\arrayrulecolor{cinza}
+\newcommand{\hd}[1]{{\color{vermelho}\underline{\boldsymbol{#1}}}}
+\begin{tabular}{@{}l@{\quad\ }l@{\quad\ }l@{}}
+\textbf{Forma sentencial à direita} & \textbf{\textit{Handle}} & \textbf{Produção}\\\hline
+$\hd{\id_1} * \id_2$ & $\id_1$ & $F \pra \id$\\
+$\hd{F} * \id_2$ & $F$ & $T \pra F$\\
+$T * \hd{\id_2}$ & $\id_2$ & $F \pra \id$\\
+$\hd{T * F}$ & $T * F$ & $T \pra T * F$\\
+$\hd{T}$ & $T$ & $E \pra T$\\
+\end{tabular}}
+
+\vspace{3mm}
+{\scriptsize\textbf{Cuidado na terceira linha:} $T$ casa com o corpo de $E \pra T$, mas \textbf{não} é o \textit{handle}. Reduzir daria $E * \id_2$, que não pode ser derivada de $E$. {\color{cinza}Podar \textit{handles} até o símbolo inicial refaz a derivação mais à direita ao contrário.}\par}
+
+\vspace{1.5mm}
+
+\end{column}
+\begin{column}{.43\textwidth}
+\rot{Definição}
+
+\vspace{.5mm}
+{\scriptsize Se $S \stackrel{*}{\Pra} \alpha A w \Pra \alpha \beta w$ em uma derivação mais à direita, então $\beta$ (naquela posição) é um \textit{handle}: a subcadeia cuja redução para $A$ é um passo dessa derivação ao contrário.}
+
+\vspace{2mm}
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\node (S) at (0,0) {$S$};
+\draw[cinza,line width=.6pt] (S.south)--(-2.4,-1.9)--(2.4,-1.9)--cycle;
+\node[text=acento] (A) at (.1,-.8) {$\boldsymbol{A}$};
+\draw[vermelho,line width=.7pt,fill=vermelho!10] (A.south)--(-.55,-1.9)--(.75,-1.9)--cycle;
+\draw[cinza,line width=.6pt,dashed] (S.south)--(A.north);
+\node at (-1.35,-2.12) {$\alpha$}; \node[text=vermelho] at (.1,-2.12) {$\boldsymbol{\beta}$}; \node at (1.5,-2.12) {$w$};
+\node[text=vermelho,font=\tiny,anchor=north] at (.1,-2.3) {\textit{handle}};
+\node[font=\tiny,text=cinza,anchor=north] at (1.5,-2.3) {só terminais};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.5.3 (analisador shift-reduce: pilha, entrada e quatro ações).
+\begin{frame}[fragile]{O analisador \textit{shift-reduce}}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% pilha e entrada
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (1.2,.72) {Pilha};
+\foreach \t [count=\i from 0] in {\$,T,*} {\draw[acento,line width=.8pt] (1.2+\i*.75,0) rectangle ++(.75,.62); \node at (1.2+\i*.75+.375,.31) {$\t$};}
+\node[font=\tiny,text=cinza,anchor=north] at (3.075,-.02) {topo};
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (4.9,.72) {Entrada};
+\foreach \t [count=\i from 0] in {\id,\$} {\draw[cinza,line width=.8pt] (4.9+\i*.75,0) rectangle ++(.75,.62); \node at (4.9+\i*.75+.375,.31) {$\t$};}
+\draw[seta,claranja,line width=1.2pt] (4.85,.31)--node[above,font=\scriptsize\bfseries,text=claranja!75!black]{\textit{shift}}(3.5,.31);
+\node[painel,text width=6.3cm,font=\scriptsize] at (7.6,1.0) {A pilha guarda os símbolos da gramática já reconhecidos; a entrada, o que falta ler.\\[1mm]
+  {\color{cinza}Início: pilha \$ e entrada $w\,\$$.\enspace Fim: pilha $\$\,S$ e entrada \$.}};
+
+\newcommand{\acao}[5]{\node[cartao,text width=2.85cm,minimum height=2.5cm,draw=#4] at (#1,-.85) {};
+  \node[painel,text width=2.85cm] at (#1+.2,-1.05) {{\color{#5}\bfseries #2}\\[1mm]{\scriptsize #3}};}
+\acao{0}{\textit{Shift} (transferir)}{Empilha o próximo símbolo da entrada.}{claranja}{claranja!75!black}
+\acao{3.55}{\textit{Reduce} (reduzir)}{O \textit{handle} está no topo: desempilha o corpo da produção e empilha a cabeça.}{claranja}{claranja!75!black}
+\acao{7.1}{Aceitar}{Pilha com o símbolo inicial e entrada vazia: análise concluída.}{cverde}{cverde}
+\acao{10.65}{Erro}{Nenhuma ação possível: chama a rotina de recuperação.}{vermelho}{vermelho}
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\legenda{O \textit{handle} sempre aparece no \textbf{topo} da pilha, nunca no meio. Por isso uma pilha basta.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.28 (configurações do analisador shift-reduce para id1 * id2).
+\begin{frame}[fragile]{Exemplo: análise de $\id * \id$}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.58\textwidth}
+{\footnotesize\renewcommand{\arraystretch}{1.42}\arrayrulecolor{cinza}
+\newcommand{\sh}{\textcolor{claranja!75!black}{\textit{shift}}}
+\newcommand{\rdz}[1]{\textcolor{acento}{reduz por $#1$}}
+\begin{tabular}{@{}>{\color{cinza}}r@{\quad}l@{\quad}r@{\quad}l@{}}
+ & \textbf{Pilha} & \textbf{Entrada} & \textbf{Ação}\\\hline
+\onslide<1->1 & \$ & $\id_1 * \id_2\,\$$ & \sh\\
+\onslide<2->2 & $\$\,\id_1$ & $*\,\id_2\,\$$ & \rdz{F \pra \id}\\
+\onslide<3->3 & $\$\,F$ & $*\,\id_2\,\$$ & \rdz{T \pra F}\\
+\onslide<4->4 & $\$\,T$ & $*\,\id_2\,\$$ & \sh\\
+\onslide<5->5 & $\$\,T\,*$ & $\id_2\,\$$ & \sh\\
+\onslide<6->6 & $\$\,T * \id_2$ & \$ & \rdz{F \pra \id}\\
+\onslide<7->7 & $\$\,T * F$ & \$ & \rdz{T \pra T * F}\\
+\onslide<8->8 & $\$\,T$ & \$ & \rdz{E \pra T}\\
+\onslide<9->9 & $\$\,E$ & \$ & \textcolor{cverde}{\textbf{aceita}}\\
+\onslide<1->
+\end{tabular}}
+\end{column}
+\begin{column}{.38\textwidth}
+\rot{Observações}
+
+\vspace{1mm}
+{\scriptsize
+\textbf{Linha 2:} $\id_1$ é o \textit{handle} e está no topo.\\[1.5mm]
+\textbf{Linha 4:} $T$ no topo poderia ser reduzido por $E \pra T$, mas não é \textit{handle}; o certo é ler o $*$.\\[1.5mm]
+\textbf{Linha 7:} o \textit{handle} $T * F$ ocupa três posições do topo; todas saem e entra $T$.\\[1.5mm]
+\textbf{Linha 8:} agora sim $T$ é \textit{handle}, porque a entrada acabou.\\[3mm]
+{\color{cinza}O topo da pilha fica à direita. Como o analisador sabe a diferença entre as linhas 4 e 8? É o que a análise LR resolve (Parte 5).}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Exemplo 4.38 (conflito shift/reduce com o else vazio).
+\begin{frame}[fragile]{Conflito \textit{shift/reduce}}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,font=\scriptsize,text=cinza] at (0,1.2) {$\mathit{cmd} \pra \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd} \;\mid\; \textbf{if}\ \mathit{expr}\ \textbf{then}\ \mathit{cmd}\ \textbf{else}\ \mathit{cmd} \;\mid\; \textbf{outro}$};
+% configuração
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (0,.5) {Pilha};
+\draw[acento,line width=.8pt] (0,-.2) rectangle (6.0,.42);
+\foreach \x in {1.0,1.9,3.1,4.4} \draw[acento,line width=.8pt] (\x,-.2)--(\x,.42);
+\node at (.5,.11) {$\$\ \cdots$}; \node at (1.45,.11) {\textbf{if}}; \node at (2.5,.11) {$\mathit{expr}$}; \node at (3.75,.11) {\textbf{then}}; \node at (5.2,.11) {$\mathit{cmd}$};
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (7.0,.5) {Entrada};
+\draw[cinza,line width=.8pt] (7.0,-.2) rectangle (10.0,.42); \draw[cinza,line width=.8pt] (8.2,-.2)--(8.2,.42);
+\node[text=vermelho] at (7.6,.11) {\textbf{else}}; \node at (9.1,.11) {$\cdots\ \$$};
+
+\node[cartao,text width=6.2cm,minimum height=2.2cm,draw=claranja] at (0,-1.0) {};
+\node[painel,text width=6.2cm] at (.2,-1.2) {{\bfseries\color{claranja!75!black}Opção 1: reduzir}\\[.8mm]{\scriptsize Tratar \textbf{if} $\mathit{expr}$ \textbf{then} $\mathit{cmd}$ como um comando completo e reduzir para $\mathit{cmd}$. O \textbf{else} fica para um \textbf{if} mais externo.}};
+\node[cartao,text width=6.2cm,minimum height=2.2cm,draw=cverde] at (7.4,-1.0) {};
+\node[painel,text width=6.2cm] at (7.6,-1.2) {{\bfseries\color{cverde}Opção 2: \textit{shift}}\\[.8mm]{\scriptsize Empilhar o \textbf{else} e continuar: ele passa a pertencer a este \textbf{if}, o mais próximo.\\[.8mm]\textbf{É a escolha usual}, e dá a árvore preferida da Parte 2.}};
+\draw[seta] (3.0,-.25)--(3.0,-.95); \draw[seta] (7.6,-.25)--(9.0,-.95);
+\end{tikzpicture}
+
+\vspace{2mm}
+\legenda{O analisador conhece toda a pilha e o próximo \textit{token}, e mesmo assim não sabe se transfere ou reduz. Acontece porque a gramática é ambígua: gramáticas ambíguas nunca são LR.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Exemplo 4.39 e Figura 4.30 (chamada de procedimento e referência a arranjo).
+\begin{frame}[fragile]{Conflito \textit{reduce/reduce}}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=4.6cm] at (0,1.25) {\rot{Situação}\\[.5mm]{\scriptsize Uma linguagem em que \texttt{p(i, j)} pode ser chamada de procedimento ou acesso a arranjo. O léxico devolve \textbf{id} para todos os nomes.}\\[2mm]
+  {\scriptsize $\begin{array}{@{}r@{\;\pra\;}l@{}}
+  \mathit{cmd} & \id\ (\ \mathit{lista\_param}\ )\\
+  \mathit{param} & {\color{vermelho}\id}\\
+  \mathit{expr} & \id\ (\ \mathit{lista\_expr}\ ) \mid {\color{vermelho}\id}\end{array}$}\\[2.5mm]
+  {\scriptsize\color{cinza}O \textit{handle} é claro ($\id$ no topo), mas duas produções têm esse mesmo corpo: por qual reduzir?}};
+% configuração
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (5.6,.6) {Pilha};
+\draw[acento,line width=.8pt] (5.6,-.1) rectangle (9.3,.52);
+\foreach \x in {6.7,7.55,8.3} \draw[acento,line width=.8pt] (\x,-.1)--(\x,.52);
+\node at (6.15,.21) {$\$\ \cdots$}; \node at (7.12,.21) {$\id$}; \node at (7.92,.21) {$($}; \node[text=vermelho] at (8.8,.21) {$\boldsymbol{\id}$};
+\node[anchor=south west,font=\scriptsize\bfseries,text=acento,inner sep=0pt] at (10.1,.6) {Entrada};
+\draw[cinza,line width=.8pt] (10.1,-.1) rectangle (13.9,.52);
+\foreach \x in {10.75,11.5,12.15} \draw[cinza,line width=.8pt] (\x,-.1)--(\x,.52);
+\node at (10.42,.21) {,}; \node at (11.12,.21) {$\id$}; \node at (11.82,.21) {$)$}; \node at (13.0,.21) {$\cdots\ \$$};
+
+\node[cartao,text width=3.65cm,minimum height=1.3cm,draw=claranja] at (5.6,-.9) {};
+\node[painel,text width=3.65cm] at (5.8,-1.08) {{\bfseries\color{claranja!75!black}Reduzir por $\mathit{param} \pra \id$}\\[.5mm]{\scriptsize se \texttt{p} for um procedimento}};
+\node[cartao,text width=3.65cm,minimum height=1.3cm,draw=claranja] at (10.05,-.9) {};
+\node[painel,text width=3.65cm] at (10.25,-1.08) {{\bfseries\color{claranja!75!black}Reduzir por $\mathit{expr} \pra \id$}\\[.5mm]{\scriptsize se \texttt{p} for um arranjo}};
+\draw[seta] (8.5,-.15)--(7.6,-.85); \draw[seta] (9.1,-.15)--(11.5,-.85);
+
+\node[nota,text width=8.1cm,anchor=north west,fill=cverde!14] at (5.6,-2.55) {{\bfseries\color{cverde}Solução}\\[.5mm]{\scriptsize O analisador léxico consulta a tabela de símbolos e devolve \textbf{procid} para nomes de procedimento. A pilha passa a ter $\textbf{procid}\ (\ \id$, e o símbolo que está \textbf{dentro} da pilha decide a redução.}};
+\end{tikzpicture}
+
+\end{frame}
+
+\begin{frame}[fragile]{Analisadores LR}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\newcommand{\letra}[3]{\node[cheia,minimum width=1.25cm,minimum height=1.25cm,font=\LARGE\bfseries] at (#1,-.55) {#2};
+  \node[anchor=west,text width=2.75cm,align=left,font=\scriptsize,inner sep=0pt] at (#1+.8,-.55) {#3};}
+\letra{.65}{L}{lê a entrada da esquerda para a direita (\textit{left to right})}
+\letra{5.4}{R}{constrói uma derivação mais à direita ao contrário (\textit{rightmost})}
+\letra{10.15}{$k$}{usa $k$ símbolos de \textit{lookahead}; na prática, $k = 0$ ou $k = 1$}
+
+\newcommand{\motivo}[3]{\node[nota,text width=4.1cm,minimum height=1.55cm,anchor=north west] at (#1,#2) {\scriptsize #3};}
+\motivo{0}{-1.7}{\textbf{Abrangente:} reconhece praticamente todas as construções das linguagens de programação.}
+\motivo{4.75}{-1.7}{\textbf{Eficiente:} é o método \textit{shift-reduce} sem retrocesso mais geral que se conhece.}
+\motivo{0}{-3.55}{\textbf{Erros cedo:} detecta o erro no primeiro \textit{token} que não pode continuar uma cadeia válida.}
+\motivo{4.75}{-3.55}{\textbf{Mais que LL:} toda gramática LL($k$) é LR($k$), mas não o contrário.}
+\begin{scope}[shift={(11.8,-3.2)}]
+\draw[claranja,line width=.9pt,fill=claranja!10] (0,0) ellipse (2.2 and 1.55);
+\draw[cverde,line width=.9pt,fill=cverde!14] (-.25,-.35) ellipse (1.2 and .75);
+\node[font=\scriptsize\bfseries,text=cverde] at (-.25,-.35) {LL(1)};
+\node[font=\scriptsize\bfseries,text=claranja!75!black] at (.3,.95) {LR(1)};
+\end{scope}
+\end{tikzpicture}
+
+\vspace{1mm}
+\legenda{A desvantagem: montar a tabela à mão é trabalhoso demais. Por isso existem geradores como o Yacc (Parte 7).}
+\end{frame}
+
+\begin{frame}[fragile]{Itens LR(0)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=13.6cm] at (0,.75) {Um \textbf{item} é uma produção com um ponto em alguma posição do corpo. O estado do analisador é um \textbf{conjunto de itens}: ele registra em que ponto de quais produções a análise pode estar.};
+% #1 y, #2 visto, #3 esperado, #4 explicação
+\newcommand{\linha}[4]{%
+  \node[anchor=west,inner sep=0pt,font=\normalsize] at (0,#1) {$E \pra$};
+  \node[anchor=west,fill=cverde!18,minimum height=.62cm,inner xsep=1.2mm,font=\normalsize] (v) at (1.0,#1) {#2\vphantom{$E+T$}};
+  \node[anchor=west,inner sep=0pt,font=\Large,text=vermelho] (p) at ([xshift=.4mm]v.east) {$\bullet$};
+  \node[anchor=west,fill=cinzaclaro!70,minimum height=.62cm,inner xsep=1.2mm,font=\normalsize] at ([xshift=.4mm]p.east) {#3\vphantom{$E+T$}};
+  \node[anchor=west,inner sep=0pt,font=\scriptsize,text width=8.4cm,align=left] at (5.1,#1) {#4};}
+\linha{-.75}{}{$E + T$}{Nada foi visto ainda. Espera-se uma cadeia derivável de $E + T$.}
+\onslide<2->
+\linha{-1.65}{$E$}{$+\ T$}{Já se viu uma cadeia derivável de $E$. Espera-se um $+$ e depois um $T$.}
+\onslide<3->
+\linha{-2.55}{$E +$}{$T$}{Já se viu $E +$. Espera-se uma cadeia derivável de $T$.}
+\onslide<4->
+\linha{-3.45}{$E + T$}{}{Todo o corpo foi visto: pode ser a hora de \textbf{reduzir} por $E \pra E + T$.}
+\onslide<1->
+\node[anchor=west,font=\scriptsize,inner sep=0pt] at (0,-4.3) {\tikz{\fill[cverde!18] (0,0) rectangle (.3,.2);}~já visto (está na pilha)\qquad
+  \tikz{\fill[cinzaclaro!70] (0,0) rectangle (.3,.2);}~ainda esperado (virá da entrada)\qquad
+  {\color{cinza}A produção $A \pra \vazio$ gera um único item: $A \pra \pto$}};
+\end{tikzpicture}
+\end{frame}

@@ -1,0 +1,354 @@
+% Parte 6: seção 4.7 (Analisadores sintáticos LR mais poderosos), p. 166-177.
+
+\abreparte{6}{LR(1) canônico e LALR}{4.7}{166 a 177}{\apresentaseis}{%
+\topico{Do SLR ao LR(1)}
+\topico{Itens LR(1) e o novo CLOSURE}
+\topico{O autômato e a tabela LR(1) canônica}
+\topico{Construção LALR}
+\topico{Construção eficiente e compactação}
+\topico{Comparação dos três métodos}}
+
+
+% ---------------------------------------------------------------------------
+% Introdução da Seção 4.7.
+\begin{frame}[fragile]{Do SLR ao LR(1)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[cartao,text width=6.2cm,minimum height=2.45cm] at (0,.6) {};
+\node[painel,text width=6.2cm] at (.2,.4) {{\bfseries\color{acento}SLR}\\[.8mm]
+  {\scriptsize No estado com $A \pra \alpha \pto$, reduz se o próximo \textit{token} está em \textbf{FOLLOW($A$)}.\\[1mm]
+  FOLLOW($A$) é um conjunto só para a gramática inteira: mistura todos os lugares em que $A$ aparece.}};
+\node[cartao,text width=6.2cm,minimum height=2.45cm,draw=cverde] at (7.4,.6) {};
+\node[painel,text width=6.2cm] at (7.6,.4) {{\bfseries\color{cverde}LR(1)}\\[.8mm]
+  {\scriptsize Cada item carrega o seu próprio \textit{lookahead}: $[A \pra \alpha \pto,\ a]$. Reduz só se o próximo \textit{token} for $a$.\\[1mm]
+  Os \textit{lookaheads} dependem do estado: são um subconjunto de FOLLOW($A$).}};
+\draw[seta] (6.75,-.6)--(7.3,-.6);
+% Venn
+\begin{scope}[shift={(2.55,-3.35)}]
+\draw[acento,line width=.9pt,fill=acento!6] (0,0) ellipse (2.55 and 1.1);
+\draw[cverde,line width=.9pt,fill=cverde!14] (1.0,0) ellipse (1.3 and .62);
+\node[font=\scriptsize\bfseries,text=acento] at (-1.3,0) {FOLLOW($A$)};
+\node[font=\scriptsize\bfseries,text=cverde,align=center] at (1.0,0) {\textit{lookaheads}\\do item};
+\end{scope}
+\node[painel,text width=8.4cm] at (5.4,-2.3) {\rot{Duas formas de usar essa ideia}\\[1mm]
+  {\scriptsize\textbf{LR(1) canônico:} usa todos os estados distintos. É o método mais poderoso, mas a tabela fica enorme: milhares de estados para uma linguagem como C.\\[1.2mm]
+  \textbf{LALR:} funde os estados que só diferem nos \textit{lookaheads}. Fica com o mesmo número de estados do SLR (centenas) e resolve quase todos os casos práticos. É o que o Yacc usa.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.1 (itens LR(1) canônicos).
+\begin{frame}[fragile]{Itens LR(1)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% anatomia
+\node[font=\fontsize{20}{22}\selectfont,inner sep=0pt,anchor=west] (L) at (.6,0) {$[\,$};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=1pt,anchor=west] (P) at (1.0,0) {$A \pra \alpha$};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=1pt,anchor=west,text=vermelho] (D) at ([xshift=1mm]P.east) {$\bullet$};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=1pt,anchor=west] (B) at ([xshift=1mm]D.east) {$\beta$};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=1pt,anchor=west] (V) at ([xshift=0mm]B.east) {,};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=1pt,anchor=west,text=cverde] (A) at ([xshift=2mm]V.east) {$\boldsymbol{a}$};
+\node[font=\fontsize{20}{22}\selectfont,inner sep=0pt,anchor=west] at ([xshift=1mm]A.east) {$\,]$};
+\draw[cinza,line width=.6pt] (P.south west)--++(0,-.15)-|(B.south east);
+\node[font=\scriptsize,text=cinza,anchor=north,align=center] at ($(P.south west)!.5!(B.south east)+(0,-.2)$) {núcleo: um item LR(0),\\como na Parte 4};
+\draw[cverde,line width=.6pt] (A.north)--++(0,.3);
+\node[font=\scriptsize,text=cverde,anchor=south,align=center] at ([yshift=3mm]A.north) {\textit{lookahead}: um terminal ou \$};
+
+\node[painel,text width=7.0cm] at (6.9,.95) {\rot{Quando o \textit{lookahead} importa}\\[1mm]
+  {\scriptsize\textbf{Item completo} $[A \pra \alpha \pto,\ a]$: reduz por $A \pra \alpha$ somente se o próximo \textit{token} for $a$.\\[1.2mm]
+  \textbf{Item incompleto} $[A \pra \alpha \pto \beta,\ a]$ com $\beta \neq \vazio$: o \textit{lookahead} não tem efeito agora. Ele é só carregado adiante, até o ponto chegar ao fim.}};
+
+\node[nota,text width=6.5cm,minimum height=2.1cm,anchor=north west] at (0,-1.9) {{\bfseries\color{acento}Abreviação}\\[.5mm]
+  {\scriptsize Itens com o mesmo núcleo são escritos juntos:\\[.8mm] $[C \pra \pto cC,\ c]$ e $[C \pra \pto cC,\ d]$\quad viram\quad $[C \pra \pto cC,\ c/d]$}};
+\node[nota,text width=6.5cm,minimum height=2.1cm,anchor=north west] at (7.3,-1.9) {{\bfseries\color{acento}Significado formal}\\[.5mm]
+  {\scriptsize $[A \pra \alpha \pto \beta,\ a]$ é válido para o prefixo viável $\delta\alpha$ se existe uma derivação mais à direita $S \stackrel{*}{\Pra} \delta A w \Pra \delta \alpha \beta w$ em que $a$ é o primeiro símbolo de $w$ (ou \$, se $w$ é vazia).}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.2, Algoritmo 4.53 (CLOSURE e GOTO para LR(1)) e Exemplo 4.54.
+\begin{frame}[fragile]{CLOSURE para itens LR(1)}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel,text width=4.6cm] at (0,.75) {\rot{Gramática estendida}\\[1mm]
+  $\begin{array}{@{}l@{\quad}r@{\;\pra\;}l@{}} & S' & S\\ (1) & S & C\,C\\ (2) & C & c\,C\\ (3) & C & d\end{array}$\\[1mm]
+  {\scriptsize\color{cinza}linguagem: $c^* d\, c^* d$}\\[2.5mm]
+  \rot{Nova regra do CLOSURE}\\[1mm]
+  {\scriptsize Para cada $[A \pra \alpha \pto B \beta,\ a]$ no conjunto e cada produção $B \pra \gamma$:\\[.8mm]
+  acrescente $[B \pra \pto \gamma,\ b]$ para todo terminal $b$ em \textbf{FIRST($\beta a$)}.}\\[1.5mm]
+  {\scriptsize\color{cinza}O GOTO só avança o ponto e mantém o \textit{lookahead}.}};
+% passos
+\newcommand{\ps}[4]{\node[font=\scriptsize\bfseries,text=white,fill=acento,circle,inner sep=1pt,minimum size=4mm] at (5.4,#1) {#2};
+  \node[anchor=west,inner sep=0pt,font=\small] at (5.8,#1) {#3};
+  \node[anchor=north west,inner sep=0pt,font=\scriptsize,text width=8.2cm,align=left] at (5.8,#1-.28) {#4};}
+\ps{.55}{1}{$[S' \pra \pto S,\ \$]$}{Item inicial. O ponto está antes de $S$: $B = S$, $\beta = \vazio$, $a = \$$.\\ FIRST($\beta a$) $=$ FIRST(\$) $= \{\$\}$.}
+\onslide<2->
+\ps{-.9}{2}{\textcolor{vermelho}{$[S \pra \pto C\,C,\ \$]$}}{Entrou pela produção $S \pra CC$ com \textit{lookahead} \$.\\ Agora o ponto está antes de $C$: $B = C$, $\beta = C$, $a = \$$.\\ FIRST($\beta a$) $=$ FIRST($C\$$) $= \{c,\ d\}$.}
+\onslide<3->
+\ps{-2.75}{3}{\textcolor{vermelho}{$[C \pra \pto c\,C,\ c/d]$\quad $[C \pra \pto d,\ c/d]$}}{Entraram as duas produções de $C$, cada uma com os \textit{lookaheads} $c$ e $d$.\\ Nenhum tem o ponto antes de não-terminal: o CLOSURE terminou.}
+\node[anchor=north west,inner sep=0pt,font=\scriptsize,text=cinza] at (5.8,-4.05) {Os quatro itens formam o estado $I_0$ do autômato do próximo quadro.};
+\onslide<1->
+\end{tikzpicture}
+
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.41 (grafo GOTO para a gramática (4.55)).
+\begin{frame}[fragile]{O autômato LR(1) da gramática $S \pra CC$}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  es/.style={estado,text width=1.95cm,anchor=north west,font=\fontsize{6.8}{8.3}\selectfont},
+  st/.style={font=\fontsize{6}{7}\selectfont,text=cinza,anchor=north west,inner sep=0pt}]
+\node[es] (I0) at (0,-1.55) {$S' \pra \pto S,\ \$$\\ \nk{$S \pra \pto CC,\ \$$}\\ \nk{$C \pra \pto cC,\ c/d$}\\ \nk{$C \pra \pto d,\ c/d$}}; \etq{I0}{0}
+\onslide<2->
+\node[es] (I1) at (3.7,.1) {$S' \pra S \pto,\ \$$}; \etq{I1}{1}
+\node[es] (I2) at (3.7,-.95) {$S \pra C \pto C,\ \$$\\ \nk{$C \pra \pto cC,\ \$$}\\ \nk{$C \pra \pto d,\ \$$}}; \etq{I2}{2}
+\node[es,draw=cverde,fill=cverde!10] (I3) at (3.7,-2.65) {$C \pra c \pto C,\ c/d$\\ \nk{$C \pra \pto cC,\ c/d$}\\ \nk{$C \pra \pto d,\ c/d$}}; \etq{I3}{3}
+\node[es,draw=claranja,fill=claranja!12] (I4) at (3.7,-4.35) {$C \pra d \pto,\ c/d$}; \etq{I4}{4}
+\onslide<3->
+\node[es] (I5) at (7.6,-.2) {$S \pra CC \pto,\ \$$}; \etq{I5}{5}
+\node[es,draw=cverde,fill=cverde!10] (I6) at (7.6,-1.25) {$C \pra c \pto C,\ \$$\\ \nk{$C \pra \pto cC,\ \$$}\\ \nk{$C \pra \pto d,\ \$$}}; \etq{I6}{6}
+\node[es,draw=claranja,fill=claranja!12] (I7) at (7.6,-2.95) {$C \pra d \pto,\ \$$}; \etq{I7}{7}
+\node[es,draw=croxo,fill=croxo!12] (I8) at (7.6,-4.0) {$C \pra cC \pto,\ c/d$}; \etq{I8}{8}
+\onslide<4->
+\node[es,draw=croxo,fill=croxo!12] (I9) at (11.5,-1.53) {$C \pra cC \pto,\ \$$}; \etq{I9}{9}
+\onslide<2->
+\draw[aresta] ([yshift=5mm]I0.east)--node[rotulo,pos=.6]{$S$}(I1.west);
+\draw[aresta] ([yshift=2mm]I0.east)--node[rotulo,pos=.6]{$C$}(I2.west);
+\draw[aresta] ([yshift=-2mm]I0.east)--node[rotulo,pos=.6]{$c$}(I3.west);
+\draw[aresta] ([yshift=-5mm]I0.east)--node[rotulo,pos=.7]{$d$}(I4.west);
+\onslide<3->
+\draw[aresta] ([yshift=2.5mm]I2.east)--node[rotulo,pos=.5]{$C$}(I5.west);
+\draw[aresta] (I2.east)--node[rotulo,pos=.5]{$c$}(I6.west);
+\draw[aresta] ([yshift=-2.5mm]I2.east)--node[rotulo,pos=.4]{$d$}(I7.west);
+\draw[aresta] (I3.east)--node[rotulo,pos=.5]{$C$}(I8.west);
+\draw[aresta] ([xshift=7mm]I3.south)--node[rotulo,pos=.5]{$d$}([xshift=7mm]I4.north);
+\onslide<4->
+\draw[aresta] (I6.east)--node[rotulo,pos=.5]{$C$}(I6.east -| I9.west);
+\draw[aresta] (I6.south)--node[rotulo,pos=.5]{$d$}(I7.north);
+\onslide<3->
+\node[st] at (3.7,-3.86) {$c$: volta para $I_3$};
+\onslide<4->
+\node[st] at (9.9,-2.2) {$c$: volta para $I_6$};
+\onslide<1->
+\node[painel,text width=3.2cm,font=\scriptsize] at (0,.55) {$S' \pra S$\quad $S \pra CC$\\ $C \pra cC \mid d$};
+\onslide<4->
+\node[painel,text width=2.6cm,font=\fontsize{6.5}{8}\selectfont,text=cinza] at (11.5,.6) {\textbf{Mesma cor: mesmo núcleo.} $I_3$ e $I_6$, $I_4$ e $I_7$, $I_8$ e $I_9$ só diferem nos \textit{lookaheads}.};
+\node[painel,text width=2.6cm,font=\fontsize{6.5}{8}\selectfont,text=cinza] at (11.5,-2.8) {$I_4$ reduz $C \pra d$ quando ainda falta o segundo $C$ (vem $c$ ou $d$).\\[1mm]$I_7$ reduz $C \pra d$ no segundo $C$ (só pode vir \$).};
+\onslide<1->
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Algoritmo 4.56 e Figura 4.42 (tabela de análise canônica para a gramática (4.55)).
+\begin{frame}[fragile]{A tabela LR(1) canônica}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.47\textwidth}
+\centering
+{\scriptsize\renewcommand{\arraystretch}{1.12}\arrayrulecolor{cinzaclaro}\setlength{\tabcolsep}{3.2mm}
+\newcommand{\sft}[1]{\cellcolor{claranja!22}s#1}
+\newcommand{\rdc}[1]{\cellcolor{acento!12}r#1}
+\begin{tabular}{>{\bfseries}c|c|c|c||c|c}
+\rowcolor{cinzaclaro!55} & \multicolumn{3}{c||}{\textbf{ACTION}} & \multicolumn{2}{c}{\textbf{GOTO}}\\
+\rowcolor{cinzaclaro!55}Estado & $c$ & $d$ & \$ & $S$ & $C$\\\hline
+0 & \sft3 & \sft4 & & 1 & 2\\\hline
+1 & & & \cellcolor{cverde!22}acc & & \\\hline
+2 & \sft6 & \sft7 & & & 5\\\hline
+3 & \sft3 & \sft4 & & & 8\\\hline
+4 & \rdc3 & \rdc3 & & & \\\hline
+5 & & & \rdc1 & & \\\hline
+6 & \sft6 & \sft7 & & & 9\\\hline
+7 & & & \rdc3 & & \\\hline
+8 & \rdc2 & \rdc2 & & & \\\hline
+9 & & & \rdc2 & & \\
+\end{tabular}}
+
+\vspace{1.5mm}
+{\scriptsize\color{cinza}(1) $S \pra CC$\quad (2) $C \pra cC$\quad (3) $C \pra d$}
+\end{column}
+\begin{column}{.49\textwidth}
+\rot{A única regra que muda em relação ao SLR}
+
+\vspace{1mm}
+{\scriptsize Se $[A \pra \alpha \pto,\ a]$ está em $I_i$: ACTION[$i$, $a$] $=$ reduz por $A \pra \alpha$.\\[.8mm]
+Reduz \textbf{somente} na coluna do \textit{lookahead} $a$ do item, e não em todo o FOLLOW($A$).}
+
+\vspace{3mm}
+\rot{Veja os estados 4 e 7}
+
+\vspace{1mm}
+{\scriptsize Os dois reduzem por $C \pra d$ (r3):\\[.8mm]
+\textbf{Estado 4:} só com $c$ ou $d$. Com \$ é erro.\\[.5mm]
+\textbf{Estado 7:} só com \$. Com $c$ ou $d$ é erro.\\[1.5mm]
+No SLR, as duas linhas teriam r3 nas três colunas, pois FOLLOW($C$) $= \{c,\ d,\ \$\}$.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.4 (fusão de estados com o mesmo núcleo), Exemplo 4.60.
+\begin{frame}[fragile]{Construção LALR por fusão de estados}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  es/.style={estado,text width=2.2cm,anchor=north west,font=\fontsize{7.5}{9.4}\selectfont}]
+% #1 y, #2 #3 #4 nomes, #5 cor, #6 #7 #8 conteúdos
+\newcommand{\fusao}[8]{%
+  \node[es,draw=#5,fill=#5!10] (a) at (0,#1) {#6}; \etq{a}{#2}
+  \node[es,draw=#5,fill=#5!10] (b) at (3.1,#1) {#7}; \etq{b}{#3}
+  \node[es,draw=#5,fill=#5!22,text width=2.55cm,line width=1.2pt] (c) at (6.3,#1) {#8}; \etq{c}{#4}
+  \node[font=\normalsize\bfseries,text=cinza] at ($(a.east)!.5!(b.west)$) {$+$};
+  \draw[seta] (b.east)--(b.east -| c.west);}
+\fusao{.3}{4}{7}{47}{claranja}{$C \pra d \pto,\ c/d$}{$C \pra d \pto,\ \$$}{$C \pra d \pto,\ c/d/\$$}
+\onslide<2->
+\fusao{-.85}{3}{6}{36}{cverde}{$C \pra c \pto C,\ c/d$\\ \nk{$C \pra \pto cC,\ c/d$}\\ \nk{$C \pra \pto d,\ c/d$}}{$C \pra c \pto C,\ \$$\\ \nk{$C \pra \pto cC,\ \$$}\\ \nk{$C \pra \pto d,\ \$$}}{$C \pra c \pto C,\ c/d/\$$\\ \nk{$C \pra \pto cC,\ c/d/\$$}\\ \nk{$C \pra \pto d,\ c/d/\$$}}
+\onslide<3->
+\fusao{-2.65}{8}{9}{89}{croxo}{$C \pra cC \pto,\ c/d$}{$C \pra cC \pto,\ \$$}{$C \pra cC \pto,\ c/d/\$$}
+\onslide<1->
+\node[painel,text width=4.6cm] at (9.6,.6) {\rot{O procedimento}\\[1mm]
+  {\scriptsize 1. Construa os conjuntos de itens LR(1).\\[.8mm]
+  2. Agrupe os que têm o mesmo \textbf{núcleo} (os mesmos itens, ignorando os \textit{lookaheads}).\\[.8mm]
+  3. Troque cada grupo pela \textbf{união}: os \textit{lookaheads} se juntam.\\[.8mm]
+  4. Monte ACTION e GOTO como antes.}};
+\node[nota,text width=8.9cm,anchor=north west] at (0,-3.65) {{\bfseries\color{acento}Consistência do GOTO}\\[.4mm]
+  {\scriptsize O GOTO depende só do núcleo: $I_3$ e $I_6$ iam para $I_8$ e $I_9$ com $C$; agora $I_{36}$ vai para $I_{89}$.}};
+\node[painel,text width=4.6cm,font=\scriptsize,text=cinza] at (9.6,-3.65) {De 10 estados para 7: o mesmo número de estados do SLR para esta gramática.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.43 (tabela de análise LALR para a gramática (4.55)).
+\begin{frame}[fragile]{Tabela LALR}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.47\textwidth}
+\centering
+{\scriptsize\renewcommand{\arraystretch}{1.2}\arrayrulecolor{cinzaclaro}\setlength{\tabcolsep}{2.8mm}
+\newcommand{\sft}[1]{\cellcolor{claranja!22}s#1}
+\newcommand{\rdc}[1]{\cellcolor{acento!12}r#1}
+\begin{tabular}{>{\bfseries}c|c|c|c||c|c}
+\rowcolor{cinzaclaro!55} & \multicolumn{3}{c||}{\textbf{ACTION}} & \multicolumn{2}{c}{\textbf{GOTO}}\\
+\rowcolor{cinzaclaro!55}Estado & $c$ & $d$ & \$ & $S$ & $C$\\\hline
+0 & \sft{36} & \sft{47} & & 1 & 2\\\hline
+1 & & & \cellcolor{cverde!22}acc & & \\\hline
+2 & \sft{36} & \sft{47} & & & 5\\\hline
+36 & \sft{36} & \sft{47} & & & 89\\\hline
+47 & \rdc3 & \rdc3 & \rdc3 & & \\\hline
+5 & & & \rdc1 & & \\\hline
+89 & \rdc2 & \rdc2 & \rdc2 & & \\
+\end{tabular}}
+
+\vspace{2mm}
+{\scriptsize\color{cinza}(1) $S \pra CC$\quad (2) $C \pra cC$\quad (3) $C \pra d$}
+\end{column}
+\begin{column}{.49\textwidth}
+\rot{Entradas corretas}
+
+\vspace{1mm}
+{\scriptsize Para cadeias da linguagem, como $cdcd$, o LALR e o LR(1) canônico fazem a mesma sequência de ações.}
+
+\vspace{3mm}
+\rot{Entradas com erro: $ccd\,\$$}
+
+\vspace{1mm}
+{\scriptsize\textbf{LR(1) canônico:} empilha 0 3 3 4 e, ao ver \$, acusa o erro na hora (estado 4 não tem ação para \$).\\[1mm]
+\textbf{LALR:} empilha 0 36 36 47 e, ao ver \$, ainda reduz $C \pra d$ e depois $C \pra cC$ duas vezes, até chegar a 0 2, que não tem ação para \$.\\[1mm]
+{\color{cinza}O LALR pode reduzir a mais antes de acusar o erro, mas nunca transfere um \textit{token} além dele.}}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.4, Exemplo 4.58 (conflito reduce/reduce criado pela fusão).
+\begin{frame}[fragile]{Conflitos \textit{reduce/reduce} na fusão LALR}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  es/.style={estado,text width=2.3cm,anchor=north west,font=\fontsize{8.5}{11}\selectfont}]
+\node[painel,text width=4.2cm] at (0,.8) {\rot{LR(1), mas não LALR}\\[1mm]
+  $\begin{array}{@{}r@{\;\pra\;}l@{}} S' & S\\ S & a\,A\,d \mid b\,B\,d\\ & a\,B\,e \mid b\,A\,e\\ A & c\\ B & c\end{array}$\\[1.5mm]
+  {\scriptsize\color{cinza}linguagem: $acd$, $ace$, $bcd$, $bce$}};
+\node[es] (a) at (5.0,.55) {$A \pra c \pto,\ d$\\ $B \pra c \pto,\ e$};
+\node[anchor=south west,inner sep=1pt,font=\scriptsize\bfseries,text=acento] at ([yshift=.2mm]a.north west) {depois de ler $ac$};
+\node[es] (b) at (5.0,-1.25) {$A \pra c \pto,\ e$\\ $B \pra c \pto,\ d$};
+\node[anchor=south west,inner sep=1pt,font=\scriptsize\bfseries,text=acento] at ([yshift=.2mm]b.north west) {depois de ler $bc$};
+\node[es,draw=vermelho,fill=vermelho!8,line width=1.2pt,text width=2.6cm] (c) at (10.0,-.35) {$A \pra c \pto,\ d/e$\\ $B \pra c \pto,\ d/e$};
+\node[anchor=south west,inner sep=1pt,font=\scriptsize\bfseries,text=vermelho] at ([yshift=.2mm]c.north west) {união (mesmo núcleo)};
+\draw[seta] (a.east)--(c.west); \draw[seta] (b.east)--(c.west);
+\node[painel,text width=3.9cm,font=\scriptsize] at (5.0,-2.3) {Sem conflito: cada estado sabe por qual produção reduzir.};
+\node[painel,text width=3.9cm,font=\scriptsize,text=vermelho] at (10.0,-1.55) {Com $d$: reduzir por $A \pra c$ ou por $B \pra c$? Com $e$: a mesma dúvida.\\ \textbf{Conflito \textit{reduce/reduce}.}};
+\node[nota,text width=13.4cm,anchor=north west] at (0,-3.25) {{\bfseries\color{acento}O que a fusão pode e não pode causar}\\[.4mm]
+  {\scriptsize \textbf{Nunca} cria conflito \textit{shift/reduce}: o \textit{shift} depende só do núcleo, então o conflito já existiria antes da fusão.\enspace \textbf{Pode} criar conflito \textit{reduce/reduce}, como aqui. Na prática é raro.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.5, Algoritmo 4.63 e Figura 4.47 (cálculo dos lookaheads para a gramática (4.49)).
+
+
+% ---------------------------------------------------------------------------
+% Seção 4.7.6 (compactação de tabelas de análise LR), Exemplo 4.65.
+
+
+% ---------------------------------------------------------------------------
+% Resumo comparativo das Seções 4.6 e 4.7.
+\begin{frame}[fragile]{Construção eficiente e compactação das tabelas}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.47\textwidth}
+\rot{Construção eficiente da tabela LALR}
+
+\vspace{1mm}
+{\scriptsize Não é preciso gerar os milhares de estados LR(1) para depois fundir.\\[1.5mm]
+\textbf{1.} Construa os estados LR(0) e guarde só os \textbf{itens de núcleo}.\\[1mm]
+\textbf{2.} Descubra, para cada item de núcleo, quais \textit{lookaheads} nascem ali (\textbf{espontâneos}) e para quais itens ele repassa os seus (\textbf{propagação}).\\[1mm]
+\textbf{3.} Comece com \$ no item inicial e os espontâneos.\\[1mm]
+\textbf{4.} Repita passadas, propagando, até nada mudar.\par}
+
+\vspace{2.5mm}
+{\scriptsize\color{cverde}\textbf{Na gramática de atribuições:} em $I_2$, $R \pra L \pto$ fica só com \$. Com $=$ a ação é \textit{shift}: o conflito do SLR (Parte 5) desaparece.\par}
+\end{column}
+\begin{column}{.47\textwidth}
+\rot{Compactação das tabelas}
+
+\vspace{1mm}
+{\scriptsize Uma linguagem real gera centenas de estados e uma ACTION com dezenas de milhares de células, quase todas vazias ou repetidas.\\[1.5mm]
+\textbf{1. Linhas iguais.} Estados com a mesma linha de ACTION apontam para uma única cópia.\\[1mm]
+\textbf{2. Listas de pares.} Cada linha vira uma lista (símbolo, ação), com um caso padrão no fim.\\[1mm]
+\textbf{3. Redução padrão.} As células de erro de uma linha com reduções viram a redução mais comum; o erro ainda é detectado antes do próximo \textit{shift}.\par}
+
+\vspace{2.5mm}
+{\scriptsize\color{cinza}A GOTO é compactada por coluna, em listas de pares (estado atual, próximo estado).\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Comparação entre SLR, LALR e LR(1)}
+\framesubtitle{\partenome}
+\centering
+{\footnotesize\renewcommand{\arraystretch}{1.25}\arrayrulecolor{cinzaclaro}
+\begin{tabular}{>{\bfseries\color{acento}}l|>{\centering\arraybackslash}p{3.3cm}|>{\centering\arraybackslash}p{3.3cm}|>{\centering\arraybackslash}p{3.3cm}}
+\rowcolor{cinzaclaro!55} & \textbf{SLR} & \textbf{LALR} & \textbf{LR(1) canônico}\\\hline
+Itens & LR(0) & LR(1), núcleos fundidos & LR(1)\\\hline
+Quando reduz $A \pra \alpha$ & próximo \textit{token} em FOLLOW($A$) & próximo \textit{token} nos \textit{lookaheads} unidos & próximo \textit{token} no \textit{lookahead} do item\\\hline
+Estados (para C) & centenas & centenas (igual ao SLR) & milhares\\\hline
+Gramáticas aceitas & menos & quase todas as de uso prático & todas as LR(1)\\\hline
+Erros & reduções extras antes de acusar & reduções extras antes de acusar & acusa na primeira oportunidade\\
+\end{tabular}}
+
+\vspace{1.5mm}
+\begin{tikzpicture}[font=\scriptsize]
+\draw[acento,line width=.9pt,fill=acento!5] (0,0) ellipse (3.1 and .62);
+\draw[claranja,line width=.9pt,fill=claranja!12] (-.5,0) ellipse (2.15 and .45);
+\draw[cverde,line width=.9pt,fill=cverde!16] (-1.05,0) ellipse (1.0 and .28);
+\node[font=\scriptsize\bfseries,text=cverde] at (-1.05,0) {SLR};
+\node[font=\scriptsize\bfseries,text=claranja!75!black] at (.75,0) {LALR};
+\node[font=\scriptsize\bfseries,text=acento] at (2.35,0) {LR(1)};
+\node[anchor=west,text width=6.4cm,align=left,text=cinza] at (3.6,0) {Cada classe de gramáticas contém a anterior. Em todos os três, o programa de análise é o mesmo: só a tabela muda.};
+\end{tikzpicture}
+\end{frame}

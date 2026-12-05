@@ -1,0 +1,81 @@
+% Tema beamer 16:9 com a paleta do Modus Operandi, o tema claro dos Modus
+% Themes para o Emacs, de Protesilaos Stavrou
+% (https://protesilaos.com/emacs/modus-themes). O nome de cada cor do tema
+% original está no comentário ao lado.
+%
+% A disposição do título do quadro e do rodapé veio do tema usado nos slides
+% do TCC, adaptado de https://github.com/les-prp-uespi/beamer-template
+% (licença MIT; ver LICENSE-template-LES).
+\mode<presentation>
+
+\RequirePackage{tikz}
+
+\frenchspacing
+
+\definecolor{tinta}{HTML}{000000}%      fg-main
+\definecolor{cinza}{HTML}{595959}%      fg-dim
+\definecolor{cinzaclaro}{HTML}{E0E0E0}% bg-inactive
+\definecolor{fundodim}{HTML}{F2F2F2}%   bg-dim
+\definecolor{barra}{HTML}{C8C8C8}%      bg-mode-line-active
+\definecolor{borda}{HTML}{9F9F9F}%      border
+\definecolor{acento}{HTML}{0031A9}%     blue
+\definecolor{vermelho}{HTML}{A60000}%   red
+\definecolor{cverde}{HTML}{006800}%     green
+\definecolor{claranja}{HTML}{884900}%   yellow-warmer
+\definecolor{cazul}{HTML}{005E8B}%      cyan
+\definecolor{croxo}{HTML}{531AB6}%      magenta-cooler
+
+% Cores de código (faces font-lock do Modus Operandi).
+\definecolor{mkeyword}{HTML}{531AB6}% keyword: magenta-cooler
+\definecolor{mtype}{HTML}{005F5F}%    type: cyan-cooler
+\definecolor{mfunc}{HTML}{721045}%    fnname: magenta
+\definecolor{mvar}{HTML}{005E8B}%     variable: cyan
+\definecolor{mconst}{HTML}{0000B0}%   constant: blue-cooler
+\definecolor{mstring}{HTML}{3548CF}%  string: blue-warmer
+\definecolor{mcomment}{HTML}{595959}% comment: fg-dim
+\definecolor{mpreproc}{HTML}{A0132F}% preprocessor: red-cooler
+
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+
+\setbeamercolor{normal text}{fg=tinta,bg=white}% bg-main
+\setbeamercolor{structure}{fg=acento}
+\setbeamercolor{frametitle}{fg=tinta}
+\setbeamercolor{alerted text}{fg=vermelho}
+\setbeamercolor{itemize item}{fg=acento}
+
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\footnotesize,series=\bfseries}
+\setbeamerfont{alerted text}{series=\bfseries}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}[circle]
+
+% Fundo: faixa inferior no estilo da mode line do Emacs.
+\setbeamertemplate{background}{%
+  \begin{tikzpicture}
+    \useasboundingbox (0,0) rectangle (\paperwidth,\paperheight);
+    \fill[barra] (0,0) rectangle (\paperwidth,1.2mm);
+    \fill[acento] (0,0) rectangle (.136\paperwidth,1.2mm);
+    \draw[borda,line width=.3pt] (0,1.2mm)--(\paperwidth,1.2mm);
+  \end{tikzpicture}%
+}
+
+% Título do quadro: rótulo opcional (subtítulo) acima, título e régua azul.
+\setbeamertemplate{frametitle}{%
+  \vspace{4.5mm}%
+  {\usebeamerfont{framesubtitle}\color{acento}\strut\insertframesubtitle}\par\vspace{-.5mm}%
+  {\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle\strut}\par\vspace{.6mm}%
+  {\color{acento}\rule{13mm}{.8mm}}%
+}
+
+\setbeamertemplate{headline}{}
+
+\setbeamertemplate{footline}{%
+  \ifnum\c@framenumber>1
+    \hspace*{9mm}{\scriptsize\color{cinza}\insertshortauthor\ \textperiodcentered\ \insertshortinstitute}%
+    \hfill{\scriptsize\color{cinza}\insertframenumber\,/\,\inserttotalframenumber}\hspace*{9mm}%
+  \fi
+  \vspace{3.6mm}%
+}
+
+\mode<all>

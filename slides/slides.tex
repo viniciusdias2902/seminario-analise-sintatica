@@ -1,0 +1,220 @@
+% Seminário de Compiladores: análise sintática.
+% Livro-base: Aho, Lam, Sethi e Ullman, "Compiladores: princípios, técnicas e ferramentas", 2ª ed., cap. 4.
+%
+% Compilar: sh compilar.sh (usa o contêiner tcc-tex). Cada parte está em um arquivo de partes/.
+\documentclass[aspectratio=169,11pt,xcolor=table]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage[scaled=.92]{helvet}
+\usepackage[none]{hyphenat}% sem hifenização
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+
+\usetheme{ModusOperandi}
+
+% As cores (acento, vermelho, cverde, claranja, cazul, croxo, cinza) vêm do tema.
+
+% ---------------------------------------------------------------------------
+% Integrantes do grupo (capa).
+\newcommand{\nomeum}{Francisco Tiago Freitas Lima}
+\newcommand{\emailum}{franciscolima2004@aluno.uespi.br}
+\newcommand{\nomedois}{João Marcello Machado Braz}
+\newcommand{\emaildois}{joaobraz@aluno.uespi.br}
+\newcommand{\nometres}{Maria Rita Lustosa da Silva Nascimento}
+\newcommand{\emailtres}{marianascimneto@aluno.uespi.br}
+\newcommand{\nomequatro}{Olímpio de Carvalho Andrade}
+\newcommand{\emailquatro}{olimpioandrade@aluno.uespi.br}
+\newcommand{\nomecinco}{Pedro Gabryel Araújo do Nascimento}
+\newcommand{\emailcinco}{pedronascimento2005@aluno.uespi.br}
+\newcommand{\nomeseis}{Vinícius Magalhães Dias}
+\newcommand{\emailseis}{viniciusdias@aluno.uespi.br}
+\newcommand{\nomesete}{Wellyson dos Santos Silva}
+\newcommand{\emailsete}{wellysonsilva@aluno.uespi.br}
+% Quem apresenta cada parte. Quando a turma decidir, troque "A decidir" por \nomeum, \nomedois etc.
+\newcommand{\apresentaum}{A decidir}
+\newcommand{\apresentadois}{A decidir}
+\newcommand{\apresentatres}{A decidir}
+\newcommand{\apresentaquatro}{A decidir}
+\newcommand{\apresentacinco}{A decidir}
+\newcommand{\apresentaseis}{A decidir}
+\newcommand{\apresentasete}{A decidir}
+\newcommand{\partenome}{}
+% ---------------------------------------------------------------------------
+
+\title{Análise sintática}
+\subtitle{Seminário da disciplina de Compiladores}
+\author[Seminário de Compiladores]{Seminário de Compiladores}
+\institute[Análise sintática]{UESPI, Piripiri}
+\date{}
+
+% Notação das gramáticas.
+\newcommand{\pra}{\rightarrow}
+\newcommand{\Pra}{\Rightarrow}
+\newcommand{\id}{\mathbf{id}}
+\newcommand{\tm}[1]{\mathbf{#1}}
+\newcommand{\vazio}{\epsilon}
+\newcommand{\pto}{{\color{vermelho}\,\bullet\,}}% o ponto dos itens LR
+\newcommand{\legenda}[1]{{\scriptsize\color{cinza}#1}}
+\newcommand{\dest}[1]{{\color{acento}\bfseries #1}}
+\newcommand{\rot}[1]{{\footnotesize\bfseries\color{acento}#1}}
+% Gramática: \begin{gram} A & \alpha \\ ... \end{gram}
+\newenvironment{gram}{$\begin{array}{@{}r@{\;\pra\;}l@{}}}{\end{array}$}
+
+\tikzset{
+  seta/.style={-{Stealth[length=2mm]},thick,color=tinta},
+  setaf/.style={-{Stealth[length=1.6mm]},line width=.6pt,color=tinta},
+  painel/.style={align=left,anchor=north west,inner sep=0pt},
+  caixa/.style={draw=acento,thick,rounded corners=2pt,align=center,inner sep=1.5mm},
+  cheia/.style={caixa,fill=acento,text=white},
+  cartao/.style={draw=cinzaclaro,line width=.9pt,rounded corners=2pt,align=left,inner sep=2mm,anchor=north west},
+  nota/.style={fill=cinzaclaro!55,rounded corners=2pt,align=left,inner sep=1.5mm},
+  % árvores de derivação
+  arv/.style={level distance=7mm,sibling distance=7mm,
+    every node/.style={inner sep=1.2pt,font=\footnotesize},
+    edge from parent/.style={draw,cinza,line width=.6pt}},
+  % conjuntos de itens LR
+  estado/.style={draw=acento,line width=.8pt,rounded corners=1.5pt,align=left,inner sep=1.3mm,
+    font=\fontsize{7}{8.6}\selectfont,fill=white},
+  aresta/.style={-{Stealth[length=1.6mm]},line width=.6pt,color=tinta},
+  rotulo/.style={font=\fontsize{7}{8}\selectfont\bfseries,text=acento,inner sep=1.2pt,fill=white},
+  % autômatos finitos
+  est/.style={draw=acento,thick,circle,minimum size=6.5mm,inner sep=0pt,font=\footnotesize},
+}
+
+% Etiqueta com o nome de um estado LR, presa ao canto superior esquerdo da caixa.
+\newcommand{\etq}[2]{\node[anchor=south west,inner sep=1pt,font=\fontsize{7}{8}\selectfont\bfseries,text=acento]
+  at ([yshift=.2mm]#1.north west) {$I_{#2}$};}
+
+% Realce de sintaxe com as cores de código do Modus Operandi (definidas no tema).
+\lstset{basicstyle=\ttfamily\scriptsize\color{tinta},columns=fullflexible,keepspaces=true,
+  showstringspaces=false,upquote=true,xleftmargin=1mm,aboveskip=0pt,belowskip=0pt,
+  alsoletter={\%,\$},
+  keywords=[1]{if,else,for,while,return},keywordstyle=[1]\color{mkeyword},
+  keywords=[2]{void,int,char,double},keywordstyle=[2]\color{mtype},
+  keywords=[3]{},keywordstyle=[3]\color{mfunc},
+  keywords=[4]{\%token,\%left,\%right,\%prec,\%\%},keywordstyle=[4]\color{mpreproc},
+  keywords=[5]{\$\$,\$1,\$2,\$3,yylval,yytext,lookahead,yyerrok},keywordstyle=[5]\color{mvar},
+  keywords=[6]{DIGIT,NUMBER,UMINUS},keywordstyle=[6]\color{mconst},
+  morecomment=[l]{//},morecomment=[s]{/*}{*/},commentstyle=\itshape\color{mcomment},
+  morestring=[b]",morestring=[b]',stringstyle=\color{mstring},
+  morecomment=[l][\color{mpreproc}]{\#include},
+  moredelim=**[is][\color{vermelho}\bfseries]{@}{@},
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {ã}{{\~a}}1 {â}{{\^a}}1 {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'\i}}1 {ó}{{\'o}}1 {õ}{{\~o}}1 {ô}{{\^o}}1 {ú}{{\'u}}1 {ç}{{\c{c}}}1}
+
+% Abertura de parte: número, título, (livre), (livre), apresentador, tópicos (itens).
+\newcommand{\abreparte}[6]{%
+\gdef\partenome{Parte #1 \textperiodcentered\ #2}%
+\frame{%
+\begin{tikzpicture}
+\useasboundingbox (0,0) rectangle (14.2,6.2);
+\node[painel,text width=7.6cm] at (0,5.4) {%
+  {\small\bfseries\color{acento}PARTE #1 DE 7}\\[2.5mm]
+  {\LARGE\bfseries\color{black}#2\par}\vspace{2.5mm}
+  {\color{acento}\rule{13mm}{.8mm}}\\[5mm]
+  {\scriptsize\color{cinza}Apresentação}\\[.3mm]
+  {\small\bfseries #5}};
+\node[cartao,text width=5.3cm,anchor=north west] at (8.3,4.5) {%
+  {\footnotesize\bfseries\color{acento}Nesta parte}\\[1.2mm]\footnotesize #6};
+\end{tikzpicture}}}
+\newcommand{\topico}[1]{\textcolor{acento}{\textbullet}\enspace #1\\[.9mm]}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{tikzpicture}
+\useasboundingbox (0,0) rectangle (14.2,7.0);
+\node[anchor=north west,inner sep=0pt] (u) at (0,6.85) {\includegraphics[height=10mm]{img/uespi}};
+\node[anchor=west,align=left,inner sep=0pt,font=\scriptsize,text=cinza] at ([xshift=3mm]u.east) {Universidade Estadual do Piauí\\Bacharelado em Ciência da Computação\\Seminário da disciplina de Compiladores};
+\node[painel,text width=9.2cm] at (0,5.45) {%
+  {\LARGE\bfseries\color{black}Análise sintática\par}\vspace{2mm}
+  {\small\color{cinza}Gramáticas livres de contexto, análise descendente, análise ascendente e geradores de analisadores\par}\vspace{2.5mm}
+  {\color{acento}\rule{13mm}{.8mm}}\\[3mm]
+  {\scriptsize\renewcommand{\arraystretch}{1.12}\begin{tabular}{@{}l@{\hspace{2.5mm}}l@{}}
+  \textbf{\nomeum} & \color{cinza}\emailum\\
+  \textbf{\nomedois} & \color{cinza}\emaildois\\
+  \textbf{\nometres} & \color{cinza}\emailtres\\
+  \textbf{\nomequatro} & \color{cinza}\emailquatro\\
+  \textbf{\nomecinco} & \color{cinza}\emailcinco\\
+  \textbf{\nomeseis} & \color{cinza}\emailseis\\
+  \textbf{\nomesete} & \color{cinza}\emailsete
+  \end{tabular}}\\[2.5mm]
+  {\scriptsize\color{cinza}Professora responsável pela disciplina}\\[.2mm]{\scriptsize\bfseries Dra.\ Cornélia Janayna Pereira Passarinho}};
+% Imagem de capa.
+\begin{scope}
+\clip[rounded corners=2mm] (9.55,1.95) rectangle (14.2,5.44);
+\node[anchor=south west,inner sep=0pt] at (9.55,1.95) {\includegraphics[width=4.65cm]{img/capa_compiladores}};
+\end{scope}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Roteiro do seminário}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% #1 posição, #2 número, #3 título, #4 cor
+\newcommand{\bloco}[4]{%
+  \fill[#4] (#1*1.95,0) rectangle (#1*1.95+1.75,-.62);
+  \draw[#4,line width=.9pt] (#1*1.95,0) rectangle (#1*1.95+1.75,-2.6);
+  \node[text=white,font=\footnotesize\bfseries] at (#1*1.95+.875,-.31) {Parte #2};
+  \node[align=center,text width=1.6cm,font=\scriptsize\bfseries,anchor=north,inner sep=0pt] at (#1*1.95+.875,-.85) {#3};}
+\bloco{0}{1}{Introdução e gramáticas livres de contexto}{acento}
+\bloco{1}{2}{Escrevendo uma gramática}{acento}
+\bloco{2}{3}{Análise descendente}{cverde}
+\bloco{3}{4}{Análise ascendente}{claranja}
+\bloco{4}{5}{Análise LR simples: SLR}{claranja}
+\bloco{5}{6}{LR(1) canônico e LALR}{claranja}
+\bloco{6}{7}{Gramáticas ambíguas e Yacc}{vermelho}
+% grupos
+\newcommand{\grupo}[4]{\draw[#4,line width=.9pt] (#1*1.95,.25)--(#1*1.95,.4)--(#2*1.95+1.75,.4)--(#2*1.95+1.75,.25);
+  \node[above,font=\scriptsize\bfseries,text=#4,inner sep=2pt] at (#1*.975+#2*.975+.875,.4) {#3};}
+\grupo{0}{1}{Gramáticas}{acento}
+\grupo{2}{2}{Descendente}{cverde}
+\grupo{3}{5}{Ascendente}{claranja}
+\grupo{6}{6}{Geradores}{vermelho}
+\draw[seta,cinza] (0,-3.05)--(13.45,-3.05);
+\node[anchor=north west,inner sep=0pt,text=cinza,font=\scriptsize] at (0,-3.2) {ordem de apresentação};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Mapa dos métodos de análise sintática}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  n/.style={caixa,text width=3.2cm,minimum height=.9cm},
+  f/.style={nota,align=center,text width=2.35cm,minimum height=.75cm,font=\scriptsize}]
+\node[cheia,text width=3cm,minimum height=.8cm] (r) at (6.7,0) {\textbf{Análise sintática}};
+\node[n,draw=cverde] (d) at (2.4,-1.4) {\textbf{Descendente}\\{\scriptsize da raiz para as folhas}};
+\node[n,draw=claranja] (a) at (9.9,-1.4) {\textbf{Ascendente}\\{\scriptsize das folhas para a raiz}};
+\node[f] (d1) at (1.0,-2.9) {Descida recursiva\\(com retrocesso)};
+\node[f] (d2) at (3.8,-2.9) {Preditiva LL(1)\\(com tabela)};
+\node[f] (a0) at (9.9,-2.9) {\textit{Shift-reduce}};
+\node[f] (a1) at (7.1,-4.3) {SLR};
+\node[f] (a2) at (9.9,-4.3) {LALR};
+\node[f] (a3) at (12.7,-4.3) {LR(1) canônico};
+\draw[seta] (r) -| (d); \draw[seta] (r) -| (a);
+\draw[seta] (d) -- (d1); \draw[seta] (d) -- (d2);
+\draw[seta] (a) -- (a0);
+\draw[seta] (a0) -- (a1); \draw[seta] (a0) -- (a2); \draw[seta] (a0) -- (a3);
+\node[font=\scriptsize,text=cinza] at (2.4,-3.6) {Parte 3};
+\node[font=\scriptsize,text=cinza,anchor=west] at (11.3,-2.9) {Parte 4};
+\node[font=\scriptsize,text=cinza,anchor=east] at (5.8,-4.3) {Parte 5};
+\node[font=\scriptsize,text=cinza,anchor=west] at (11.6,-3.6) {Parte 6};
+\draw[-{Stealth[length=2mm]},cinza,line width=.6pt] (6.0,-4.85)--node[below,font=\scriptsize,text=cinza]{mais gramáticas aceitas, tabelas maiores}(13.8,-4.85);
+\node[painel,text width=4.5cm,font=\scriptsize,text=cinza] at (0,-4.05) {Os dois grupos leem a entrada da esquerda para a direita. O Yacc (Parte 7) gera um analisador LALR.};
+\end{tikzpicture}
+\end{frame}
+
+\input{partes/parte1}
+\input{partes/parte2}
+\input{partes/parte3}
+\input{partes/parte4}
+\input{partes/parte5}
+\input{partes/parte6}
+\input{partes/parte7}
+
+\end{document}

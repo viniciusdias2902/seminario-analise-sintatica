@@ -1,0 +1,400 @@
+% Parte 7: seções 4.8 (Usando gramáticas ambíguas), 4.9 (Geradores de analisadores sintáticos)
+% e 4.10 (Resumo do Capítulo 4), p. 178-191.
+
+\abreparte{7}{Gramáticas ambíguas e o Yacc}{4.8, 4.9 e 4.10}{178 a 191}{\apresentasete}{%
+\topico{Uso de gramáticas ambíguas}
+\topico{Precedência e associatividade}
+\topico{O \textit{else} vazio em um analisador LR}
+\topico{Recuperação de erros na análise LR}
+\topico{O gerador Yacc, com exemplos}
+\topico{Resumo}}
+
+% ---------------------------------------------------------------------------
+% Seção 4.8 (introdução) e 4.8.1: gramática (4.3) contra a gramática (4.1).
+\begin{frame}[fragile]{Uso de gramáticas ambíguas}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,n/.style={inner sep=1.3pt,font=\footnotesize}]
+\newcommand{\liga}[2]{\draw[cinza,line width=.6pt] (#1)--(#2);}
+% árvore com a gramática (4.1)
+\node[painel] at (0,.75) {\rot{Gramática $G_1$, não ambígua}\enspace{\scriptsize $E \pra E + T \mid T$\enspace $T \pra T * F \mid F$\enspace $F \pra (E) \mid \id$}};
+\begin{scope}[shift={(.3,0)}]
+\node[n] (E) at (2.2,0) {$E$};
+\node[n] (E1) at (.6,-.75) {$E$}; \node[n] (p) at (2.2,-.75) {$+$}; \node[n] (T) at (3.8,-.75) {$T$};
+\node[n,text=vermelho] (T1) at (.6,-1.5) {$T$}; \node[n] (T2) at (3.0,-1.5) {$T$}; \node[n] (m) at (3.8,-1.5) {$*$}; \node[n] (F3) at (4.6,-1.5) {$F$};
+\node[n,text=vermelho] (F1) at (.6,-2.25) {$F$}; \node[n,text=vermelho] (F2) at (3.0,-2.25) {$F$}; \node[n] (i3) at (4.6,-2.25) {$\id$};
+\node[n] (i1) at (.6,-3.0) {$\id$}; \node[n] (i2) at (3.0,-3.0) {$\id$};
+\foreach \a/\b in {E/E1,E/p,E/T,E1/T1,T1/F1,F1/i1,T/T2,T/m,T/F3,T2/F2,F2/i2,F3/i3} {\liga{\a}{\b}}
+\node[font=\scriptsize,text=vermelho,anchor=west,align=left] at (-.3,-3.6) {8 reduções; 3 delas só trocam um\\não-terminal por outro ($E \pra T$, $T \pra F$)};
+\end{scope}
+\draw[cinzaclaro,line width=.8pt] (6.6,.2)--(6.6,-4.4);
+% árvore com a gramática (4.3)
+\node[painel] at (7.0,.2) {\rot{Gramática $G_3$, ambígua}\enspace{\scriptsize $E \pra E + E \mid E * E \mid (E) \mid \id$}};
+\begin{scope}[shift={(7.2,-.35)}]
+\node[n] (E) at (1.6,0) {$E$};
+\node[n] (E1) at (.4,-.75) {$E$}; \node[n] (p) at (1.6,-.75) {$+$}; \node[n] (E2) at (2.8,-.75) {$E$};
+\node[n] (i1) at (.4,-1.5) {$\id$}; \node[n] (E3) at (2.0,-1.5) {$E$}; \node[n] (m) at (2.8,-1.5) {$*$}; \node[n] (E4) at (3.6,-1.5) {$E$};
+\node[n] (i2) at (2.0,-2.25) {$\id$}; \node[n] (i3) at (3.6,-2.25) {$\id$};
+\foreach \a/\b in {E/E1,E/p,E/E2,E1/i1,E2/E3,E2/m,E2/E4,E3/i2,E4/i3} {\liga{\a}{\b}}
+\end{scope}
+\node[painel,text width=2.9cm,font=\scriptsize] at (11.4,-.3) {\textbf{Mais curta e natural.}\\[1mm]\textbf{Menos reduções:} 5 em vez de 8.\\[1mm]\textbf{Flexível:} muda-se a precedência sem tocar nas produções.};
+\node[nota,text width=6.9cm,anchor=north west,fill=claranja!18] at (7.0,-3.1) {{\scriptsize\textbf{Custo:} a tabela LR tem conflitos. Eles são resolvidos com regras de \textbf{precedência} e \textbf{associatividade}, que escolhem uma única árvore.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.8.1, Figura 4.48 (conjuntos de itens) e Figura 4.49 (tabela).
+\begin{frame}[fragile]{Precedência e associatividade na solução de conflitos}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[estado,text width=2.3cm,anchor=north west,font=\fontsize{8.5}{11}\selectfont] (I7) at (0,.3) {$E \pra E + E \pto$\\ $E \pra E \pto + E$\\ $E \pra E \pto * E$}; \etq{I7}{7}
+\node[estado,text width=2.3cm,anchor=north west,font=\fontsize{8.5}{11}\selectfont] (I8) at (0,-2.2) {$E \pra E * E \pto$\\ $E \pra E \pto + E$\\ $E \pra E \pto * E$}; \etq{I8}{8}
+% grade de decisões
+\node[font=\scriptsize\bfseries,text=acento] at (6.25,.75) {próximo \textit{token}: $+$};
+\node[font=\scriptsize\bfseries,text=acento] at (11.25,.75) {próximo \textit{token}: $*$};
+\node[font=\scriptsize\bfseries,text=acento,align=right,anchor=east] at (3.75,-.6) {pilha\\$\cdots E + E$};
+\node[font=\scriptsize\bfseries,text=acento,align=right,anchor=east] at (3.75,-3.0) {pilha\\$\cdots E * E$};
+% #1 x, #2 y, #3 ação, #4 cor, #5 motivo, #6 exemplo
+\newcommand{\dec}[6]{\node[cartao,text width=4.3cm,minimum height=2.1cm,draw=#4] at (#1,#2) {};
+  \node[painel,text width=4.3cm] at (#1+.2,#2-.18) {{\bfseries\color{#4}#3}\\[.6mm]{\scriptsize #5}\\[.8mm]{\scriptsize\color{cinza}#6}};}
+\dec{3.9}{.45}{Reduz}{acento}{$+$ é associativo à esquerda: o primeiro $+$ se resolve antes.}{$\id + \id + \id = (\id + \id) + \id$}
+\onslide<2->
+\dec{8.9}{.45}{\textit{Shift}}{claranja!75!black}{$*$ tem precedência maior que $+$: o $*$ precisa ser reduzido primeiro.}{$\id + \id * \id = \id + (\id * \id)$}
+\onslide<3->
+\dec{3.9}{-1.95}{Reduz}{acento}{$*$ tem precedência maior que $+$.}{$\id * \id + \id = (\id * \id) + \id$}
+\onslide<4->
+\dec{8.9}{-1.95}{Reduz}{acento}{$*$ é associativo à esquerda.}{$\id * \id * \id = (\id * \id) * \id$}
+\onslide<1->
+\end{tikzpicture}
+
+\vspace{1mm}
+\legenda{Cada estado tem um item completo (reduzir) e itens com o ponto antes de $+$ e $*$ (\textit{shift}): a regra escolhe uma ação só.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.8.2, gramática (4.67), Figuras 4.50 (tabela) e 4.51 (ações para iiaea).
+\begin{frame}[fragile]{O \textit{else} vazio em um analisador LR}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.4\textwidth}
+\rot{Gramática}\legenda{\enspace $i$: if expr then\enspace $e$: else\enspace $a$: outros}
+
+\vspace{1mm}
+{\footnotesize $\begin{array}{@{}l@{\quad}r@{\;\pra\;}l@{}} & S' & S\\ (1) & S & i\,S\,e\,S\\ (2) & S & i\,S\\ (3) & S & a\end{array}$}
+
+\vspace{2.5mm}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[estado,text width=2.1cm,anchor=north west,font=\fontsize{8.5}{11}\selectfont] (I4) at (0,0) {$S \pra i\,S \pto e\,S$\\ $S \pra i\,S \pto$}; \etq{I4}{4}
+\node[painel,text width=2.9cm,font=\scriptsize] at (2.7,.1) {Com $e$ na entrada:\\ \textit{shift} (1º item) ou reduz por $S \pra iS$, pois $e$ está em FOLLOW($S$)?};
+\end{tikzpicture}
+
+\vspace{1.5mm}
+\raggedright
+{\scriptsize\textbf{\color{cverde}Resolução: \textit{shift}.} O \textbf{else} fica com o \textbf{then} mais próximo, como as linguagens exigem.}
+\end{column}
+\begin{column}{.57\textwidth}
+{\scriptsize\renewcommand{\arraystretch}{1.08}\arrayrulecolor{cinza}
+\newcommand{\sh}[1]{\textcolor{claranja!75!black}{\textit{shift} #1}}
+\newcommand{\rdz}[1]{\textcolor{acento}{reduz por $#1$}}
+\begin{tabular}{@{}>{\color{cinza}}r@{\quad}l@{\quad}l@{\quad}r@{\quad}l@{}}
+ & \textbf{Pilha} & \textbf{Símbolos} & \textbf{Entrada} & \textbf{Ação}\\\hline
+1 & 0 & & $i\,i\,a\,e\,a\,\$$ & \sh{2}\\
+2 & 0 2 & $i$ & $i\,a\,e\,a\,\$$ & \sh{2}\\
+3 & 0 2 2 & $i\,i$ & $a\,e\,a\,\$$ & \sh{3}\\
+4 & 0 2 2 3 & $i\,i\,a$ & $e\,a\,\$$ & \rdz{S \pra a}\\
+\rowcolor{cverde!16}5 & 0 2 2 4 & $i\,i\,S$ & $e\,a\,\$$ & \sh{5}\enspace\textcolor{cverde}{\textbf{conflito resolvido}}\\
+6 & 0 2 2 4 5 & $i\,i\,S\,e$ & $a\,\$$ & \sh{3}\\
+7 & 0 2 2 4 5 3 & $i\,i\,S\,e\,a$ & $\$$ & \rdz{S \pra a}\\
+8 & 0 2 2 4 5 6 & $i\,i\,S\,e\,S$ & $\$$ & \rdz{S \pra iSeS}\\
+9 & 0 2 4 & $i\,S$ & $\$$ & \rdz{S \pra iS}\\
+10 & 0 1 & $S$ & $\$$ & \textcolor{cverde}{\textbf{aceita}}\\
+\end{tabular}}
+
+\vspace{2mm}
+{\scriptsize\color{cinza}Entrada $i\,i\,a\,e\,a$: \textbf{if} \ldots\ \textbf{then if} \ldots\ \textbf{then} $a$ \textbf{else} $a$. Na linha 8, o $e$ é reduzido junto com o segundo $i$: o \textbf{else} ficou com o \textbf{if} de dentro. Na linha 9, com \$, o estado 4 reduz normalmente.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.8.3 (recuperação de erro na análise LR) e Figura 4.53.
+\begin{frame}[fragile]{Recuperação de erros na análise LR}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[painel] at (0,.85) {\rot{Modo pânico}\enspace{\scriptsize o erro aparece quando ACTION[topo, \textit{token}] está vazia}};
+% pilha
+\foreach \t/\c [count=\i from 0] in {s_0/0,\cdots/0,s/2,\cdots/1,s_m/1} {
+  \ifnum\c=1 \fill[vermelho!14] (\i*.8,-.55) rectangle ++(.8,.6);\fi
+  \ifnum\c=2 \fill[cverde!22] (\i*.8,-.55) rectangle ++(.8,.6);\fi
+  \draw[cinza] (\i*.8,-.55) rectangle ++(.8,.6); \node[font=\scriptsize] at (\i*.8+.4,-.25) {$\t$};
+  \ifnum\c=1 \draw[vermelho,line width=.8pt] (\i*.8+.15,-.45)--(\i*.8+.65,-.05);\fi}
+\node[font=\scriptsize,text=cinza,anchor=east] at (-.1,-.25) {};
+\node[font=\scriptsize\bfseries,text=acento,anchor=south west,inner sep=0pt] at (0,.12) {pilha};
+\node[painel,text width=4.2cm,font=\scriptsize] at (0,-.75) {\textbf{1.} Desempilha até achar um estado $s$ com GOTO para algum não-terminal $A$ (expressão, comando, bloco).};
+\onslide<2->
+% entrada
+\foreach \t/\c [count=\i from 0] in {\cdot/1,\cdot/1,\cdot/1,a/2,\cdots/0,\$/0} {
+  \ifnum\c=1 \fill[vermelho!14] (5.0+\i*.8,-.55) rectangle ++(.8,.6);\fi
+  \ifnum\c=2 \fill[cverde!22] (5.0+\i*.8,-.55) rectangle ++(.8,.6);\fi
+  \draw[cinza] (5.0+\i*.8,-.55) rectangle ++(.8,.6); \node[font=\scriptsize] at (5.0+\i*.8+.4,-.25) {$\t$};
+  \ifnum\c=1 \draw[vermelho,line width=.8pt] (5.0+\i*.8+.15,-.45)--(5.0+\i*.8+.65,-.05);\fi}
+\node[font=\scriptsize\bfseries,text=acento,anchor=south west,inner sep=0pt] at (5.0,.12) {entrada};
+\node[painel,text width=4.4cm,font=\scriptsize] at (5.0,-.75) {\textbf{2.} Descarta \textit{tokens} até achar um $a$ que possa vir depois de $A$ (por exemplo \texttt{;} ou \texttt{\}}).};
+\onslide<3->
+\node[painel,text width=3.6cm,font=\scriptsize] at (10.4,.1) {\textbf{3.} Empilha GOTO($s$, $A$) e continua, como se tivesse reconhecido um $A$.\\[1mm]{\color{cinza}O trecho com erro é tratado como um $A$ mal formado e pulado.}};
+
+\draw[cinzaclaro,line width=.8pt] (0,-2.0)--(14.2,-2.0);
+\onslide<1->
+\node[painel] at (0,-2.2) {\rot{Nível de frase}\enspace{\scriptsize cada célula vazia da tabela aponta para uma rotina de erro}};
+\newcommand{\rotina}[4]{\node[nota,text width=2.95cm,minimum height=1.95cm,anchor=north west] at (#1,-2.85) {{\bfseries\color{acento}#2}\enspace{\scriptsize\bfseries #3}\\[.5mm]{\scriptsize #4}};}
+\rotina{0}{e1}{falta operando}{Esperava $\id$ ou $($ e veio $+$, $*$ ou \$. Empilha o estado de um $\id$ fictício.}
+\rotina{3.55}{e2}{$)$ sobrando}{Veio $)$ sem abertura. Remove o $)$ da entrada.}
+\rotina{7.1}{e3}{falta operador}{Esperava operador e veio $\id$ ou $($. Empilha o estado de um $+$.}
+\rotina{10.65}{e4}{falta fechar}{A entrada acabou com $($ aberto. Empilha o estado de um $)$.}
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.57 (criando um tradutor de entrada/saída com Yacc).
+\begin{frame}[fragile]{O gerador de analisadores Yacc}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  b/.style={caixa,text width=2.5cm,minimum height=1.0cm},
+  r/.style={font=\ttfamily\scriptsize,inner sep=2pt}]
+\node[b,cheia] (y) at (5.0,0) {\textbf{Yacc}};
+\onslide<2->
+\node[b] (cc) at (5.0,-1.7) {\textbf{Compilador C}};
+\onslide<3->
+\node[b,draw=cverde] (ao) at (5.0,-3.4) {\texttt{a.out}};
+\onslide<1->
+\draw[seta] (.6,0)--node[above,font=\scriptsize,text=cinza]{especificação}node[below,r]{translate.y}(y);
+\draw[seta] (y)--node[above,r]{y.tab.c}(9.6,0);
+\onslide<2->
+\draw[seta] (.6,-1.7)--node[above,r]{y.tab.c}(cc);
+\draw[seta] (cc)--node[above,r]{a.out}(9.6,-1.7);
+\onslide<3->
+\draw[seta] (.6,-3.4)--node[above,font=\scriptsize,text=cinza]{entrada}(ao);
+\draw[seta] (ao)--node[above,font=\scriptsize,text=cinza]{saída}(9.6,-3.4);
+\onslide<1->
+\node[painel,text width=3.9cm] at (10.2,.5) {\rot{O que é}\\[.8mm]
+  {\scriptsize \textit{Yet another compiler-compiler}: recebe uma gramática com ações em C e gera um analisador \textbf{LALR}, em C.}\\[2.5mm]
+  \rot{Comandos}\\[.8mm]
+  {\ttfamily\scriptsize yacc translate.y\\cc y.tab.c -ly}\\[2.5mm]
+  {\scriptsize\color{cinza}\texttt{y.tab.c} contém a tabela LALR e o programa de análise LR da Parte 5. \texttt{-ly} liga a biblioteca do Yacc. O Bison é a versão livre mais usada hoje.}};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Figura 4.58 (especificação Yacc de uma calculadora de mesa simples).
+\begin{frame}[fragile]{Estrutura de um programa Yacc}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.56\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8.4}\selectfont,numbers=left,numberstyle=\tiny\color{cinza},numbersep=4pt,xleftmargin=5mm,morekeywords={[3]yylex,getchar,isdigit,printf}]
+%{
+#include <ctype.h>
+%}
+%token DIGIT
+%%
+line   : expr '\n'        { printf("%d\n", $1); } ;
+expr   : expr '+' term    { $$ = $1 + $3; }
+       | term ;
+term   : term '*' factor  { $$ = $1 * $3; }
+       | factor ;
+factor : '(' expr ')'     { $$ = $2; }
+       | DIGIT ;
+%%
+yylex() {
+  int c = getchar();
+  if (isdigit(c)) { yylval = c - '0'; return DIGIT; }
+  return c;
+}
+\end{lstlisting}
+
+\end{column}
+\begin{column}{.41\textwidth}
+{\scriptsize
+{\footnotesize\bfseries\color{acento}1. Declarações}\enspace{\color{cinza}linhas 1 a 4}\\[.6mm]
+Código C copiado como está (entre \texttt{\%\{} e \texttt{\%\}}) e os \textit{tokens} da gramática (\texttt{\%token}).\\[3mm]
+{\footnotesize\bfseries\color{acento}2. Regras de tradução}\enspace{\color{cinza}linhas 6 a 12}\\[.6mm]
+Cada produção com a sua ação semântica entre chaves. É a gramática $G_1$, com \texttt{DIGIT} no lugar de \textbf{id}. Caracteres entre aspas simples são terminais.\\[3mm]
+{\footnotesize\bfseries\color{acento}3. Rotinas de suporte em C}\enspace{\color{cinza}linhas 14 a 18}\\[.6mm]
+No mínimo o analisador léxico \texttt{yylex()}: devolve o próximo \textit{token} e deixa o valor dele em \texttt{yylval}.\\[3mm]
+{\color{cinza}Calculadora de mesa. As partes são separadas por \texttt{\%\%} (linhas 5 e 13).}\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.9.1: ações semânticas, $$ e $i, com a calculadora da Figura 4.58.
+\begin{frame}[fragile]{Ações semânticas: \texttt{\$\$} e \texttt{\$1}, \texttt{\$2}, \texttt{\$3}}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% anatomia da regra
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (h) at (0,0) {expr};
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (c) at ([xshift=1mm]h.east) {:};
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (a1) at ([xshift=2mm]c.east) {expr};
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (a2) at ([xshift=2mm]a1.east) {'+'};
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (a3) at ([xshift=2mm]a2.east) {term};
+\node[font=\ttfamily\scriptsize,inner sep=1pt,anchor=west] (ac) at ([xshift=3mm]a3.east) {\{ \$\$ = \$1 + \$3; \}};
+\foreach \n/\lb/\c in {h/{\$\$}/vermelho,a1/{\$1}/acento,a2/{\$2}/cinza,a3/{\$3}/acento} {
+  \draw[\c,line width=.7pt] (\n.south west)--++(0,-.12)-|(\n.south east);
+  \node[font=\ttfamily\scriptsize,text=\c,anchor=north] at ([yshift=-1.4mm]\n.south) {\lb};}
+\node[painel,text width=5.6cm,font=\scriptsize] at (0,-.95) {\texttt{\$\$} é o valor do não-terminal da cabeça. \texttt{\$i} é o valor do $i$-ésimo símbolo do corpo.\\[1mm]
+  A ação é executada no momento em que o analisador \textbf{reduz} por essa produção: os valores \texttt{\$i} já estão na pilha, junto com os estados.\\[1mm]
+  {\color{cinza}Sem ação, o padrão é \texttt{\$\$ = \$1}, como em \texttt{expr : term}.}};
+
+\draw[cinzaclaro,line width=.8pt] (6.6,.5)--(6.6,-4.6);
+% árvore anotada para 2 + 3 * 4
+\node[painel] at (7.0,.5) {\rot{Entrada \texttt{2+3*4}: valores de baixo para cima}};
+\begin{scope}[shift={(7.2,-.35)},n/.style={inner sep=1.3pt,font=\scriptsize},v/.style={font=\scriptsize\bfseries,text=vermelho,inner sep=1pt}]
+\newcommand{\nv}[6]{\node[n] (#1) at (#2,#3) {#4}; \uncover<#6->{\node[v,anchor=west] at ([xshift=-.3mm]#1.east) {#5};}}
+\nv{L}{2.6}{0}{line}{}{1}
+\nv{E}{2.6}{-.7}{expr}{14}{6}
+\nv{E1}{.6}{-1.4}{expr}{2}{2} \node[n] (p) at (2.6,-1.4) {+}; \nv{T}{4.6}{-1.4}{term}{12}{5}
+\nv{T1}{.6}{-2.1}{term}{2}{2} \nv{T2}{3.4}{-2.1}{term}{3}{3} \node[n] (m) at (4.6,-2.1) {*}; \nv{F3}{5.8}{-2.1}{factor}{4}{4}
+\nv{F1}{.6}{-2.8}{factor}{2}{2} \nv{F2}{3.4}{-2.8}{factor}{3}{3} \nv{D3}{5.8}{-2.8}{DIGIT}{4}{1}
+\nv{D1}{.6}{-3.5}{DIGIT}{2}{1} \nv{D2}{3.4}{-3.5}{DIGIT}{3}{1}
+\foreach \a/\b in {L/E,E/E1,E/p,E/T,E1/T1,T1/F1,F1/D1,T/T2,T/m,T/F3,T2/F2,F2/D2,F3/D3} \draw[cinza,line width=.6pt] (\a)--(\b);
+\end{scope}
+\node[painel,text width=6.8cm,font=\scriptsize,text=cinza] at (7.0,-4.1) {Em vermelho: o valor guardado para cada nó. Ao reduzir para \texttt{line}, a ação imprime 14.};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.9.2 e Figura 4.59 (especificação Yacc com gramática ambígua).
+\begin{frame}[fragile]{Yacc com gramática ambígua: \texttt{\%left}, \texttt{\%right} e \texttt{\%prec}}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.52\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8.4}\selectfont,numbers=left,numberstyle=\tiny\color{cinza},numbersep=4pt,xleftmargin=5mm,morekeywords={[3]printf}]
+%token NUMBER
+%left '+' '-'
+%left '*' '/'
+%right UMINUS
+%%
+lines : lines expr '\n'  { printf("%g\n", $2); }
+      | lines '\n'
+      | /* vazio */
+      ;
+expr  : expr '+' expr    { $$ = $1 + $3; }
+      | expr '-' expr    { $$ = $1 - $3; }
+      | expr '*' expr    { $$ = $1 * $3; }
+      | expr '/' expr    { $$ = $1 / $3; }
+      | '(' expr ')'     { $$ = $2; }
+      | '-' expr %prec UMINUS  { $$ = - $2; }
+      | NUMBER
+      ;
+\end{lstlisting}
+\end{column}
+\begin{column}{.45\textwidth}
+{\scriptsize
+{\footnotesize\bfseries\color{acento}Declarando precedência}\enspace{\color{cinza}linhas 2 a 4}\\[.6mm]
+Cada linha é um nível; as de baixo têm precedência \textbf{maior}. \texttt{\%left} e \texttt{\%right} dão a associatividade.\\[1.6mm]
+{\footnotesize\bfseries\color{acento}Como o Yacc decide um \textit{shift/reduce}}\\[.6mm]
+Compara a produção a reduzir (precedência do seu último terminal) com o próximo \textit{token}:\\[.6mm]
+\textbf{reduz} se a produção tem precedência maior, ou igual com \texttt{\%left}; \textbf{\textit{shift}} nos demais casos.\\[1.6mm]
+{\footnotesize\bfseries\color{acento}\texttt{\%prec}}\enspace{\color{cinza}linha 15}\\[.6mm]
+O menos unário usa o caractere do binário; \texttt{\%prec UMINUS} dá a essa produção a precedência mais alta.\\[1.6mm]
+{\color{cinza}Sem declarações: \textit{shift} no \textit{shift/reduce}; primeira produção listada no \textit{reduce/reduce}.}\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seções 4.9.3 (Figura 4.60, analisador léxico com Lex) e 4.9.4 (Figura 4.61, produção de erro).
+\begin{frame}[fragile]{Yacc com Lex e recuperação de erros}
+\framesubtitle{\partenome}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\rot{O analisador léxico feito pelo Lex}
+\vspace{1mm}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8.4}\selectfont,morekeywords={[3]sscanf}]
+number  [0-9]+\.?|[0-9]*\.[0-9]+
+%%
+[ ]       { /* ignora espaços */ }
+{number}  { sscanf(yytext, "%lf", &yylval);
+            return NUMBER; }
+\n|.      { return yytext[0]; }
+\end{lstlisting}
+\vspace{1.5mm}
+{\scriptsize O Lex gera \texttt{lex.yy.c} com a função \texttt{yylex()}. Na terceira parte do arquivo Yacc entra \texttt{\#include "lex.yy.c"}.\par}
+
+\vspace{1mm}
+{\ttfamily\fontsize{7}{8.4}\selectfont lex first.l; yacc second.y; cc y.tab.c -ly -ll\par}
+
+\vspace{1.5mm}
+\centering
+\begin{tikzpicture}[font=\scriptsize,b/.style={caixa,minimum height=.55cm,minimum width=1.5cm,inner sep=1mm}]
+\node[b] (l) at (0,0) {\texttt{yylex()}}; \node[b,cheia] (p) at (4.0,0) {\texttt{yyparse()}};
+\draw[seta] ([yshift=1.2mm]l.east)--node[above,text=cinza,inner sep=1.5pt]{\textit{token}, \texttt{yylval}}([yshift=1.2mm]p.west);
+\draw[seta] ([yshift=-1.2mm]p.west)--([yshift=-1.2mm]l.east);
+\end{tikzpicture}
+\end{column}
+\begin{column}{.48\textwidth}
+\rot{Produções de erro}
+\vspace{1mm}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8.4}\selectfont,morekeywords={[3]printf,yyerror}]
+lines : lines expr '\n'  { printf("%g\n", $2); }
+      | lines '\n'
+      | /* vazio */
+      | @error '\n'@  { yyerror("redigite a linha:");
+                      yyerrok; }
+      ;
+\end{lstlisting}
+\vspace{1.5mm}
+{\scriptsize \texttt{error} é uma palavra reservada do Yacc. Ao encontrar um erro de sintaxe, o analisador:\\[1mm]
+\textbf{1.} desempilha estados até achar um que tenha um item com o ponto antes de \texttt{error};\\[.6mm]
+\textbf{2.} transfere o \textit{token} fictício \texttt{error} para a pilha;\\[.6mm]
+\textbf{3.} descarta entrada até poder continuar (aqui, até o \texttt{'\textbackslash n'});\\[.6mm]
+\textbf{4.} reduz pela produção de erro e executa a ação. \texttt{yyerrok} volta ao modo normal. É o modo pânico, com o sincronismo escolhido por quem escreve a gramática.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% Seção 4.10 (resumo do capítulo).
+\begin{frame}[fragile]{Resumo}
+\framesubtitle{\partenome}
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+  b/.style={caixa,text width=2.55cm,minimum height=1.35cm,font=\scriptsize,inner sep=1.2mm},
+  t/.style={font=\tiny\bfseries,text=white,fill=cinza,rounded corners=1pt,inner sep=1.5pt}]
+\node[b] (g) at (1.45,0) {\textbf{Gramática livre de contexto}\\derivações, árvores, ambiguidade};
+\node[b] (a) at (5.25,0) {\textbf{Ajustes na gramática}\\recursão à esquerda, fatoração};
+\node[b,draw=cverde] (ll) at (9.05,1.0) {\textbf{Descendente LL(1)}\\FIRST, FOLLOW, tabela preditiva};
+\node[b,draw=claranja] (sr) at (9.05,-1.0) {\textbf{Ascendente}\\\textit{handles}, \textit{shift-reduce}};
+\node[b,draw=claranja] (lr) at (12.75,-1.0) {\textbf{LR}\\SLR, LALR, LR(1) canônico};
+\node[b,draw=vermelho] (y) at (12.75,-3.0) {\textbf{Yacc}\\gera a tabela LALR e aceita gramáticas ambíguas};
+\draw[seta] (g)--(a); \draw[seta] (a.east)--++(.4,0)|-(ll.west); \draw[seta] (a.east)--++(.4,0)|-(sr.west);
+\draw[seta] (sr)--(lr); \draw[seta] (lr)--(y);
+\node[t,anchor=south west] at ([yshift=.3mm]g.north west) {Parte 1};
+\node[t,anchor=south west] at ([yshift=.3mm]a.north west) {Parte 2};
+\node[t,anchor=south west] at ([yshift=.3mm]ll.north west) {Parte 3};
+\node[t,anchor=south west] at ([yshift=.3mm]sr.north west) {Parte 4};
+\node[t,anchor=south west] at ([yshift=.3mm]lr.north west) {Partes 5 e 6};
+\node[t,anchor=south west] at ([yshift=.3mm]y.north west) {Parte 7};
+\node[painel,text width=10.6cm,font=\scriptsize] at (0,-2.1) {%
+  \textcolor{acento}{\textbullet}\enspace O analisador sintático verifica a estrutura e constrói a árvore de derivação.\\[1mm]
+  \textcolor{acento}{\textbullet}\enspace Descendentes: partem da raiz; pedem gramática fatorada e sem recursão à esquerda.\\[1mm]
+  \textcolor{acento}{\textbullet}\enspace Ascendentes: reduzem \textit{handles} a partir das folhas; o LR usa estados e \textit{lookahead}.\\[1mm]
+  \textcolor{acento}{\textbullet}\enspace SLR, LALR e LR(1): mesmo programa, tabelas diferentes (tamanho contra alcance).};
+\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}[fragile]{Referência}
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+\node[anchor=north west,inner sep=0pt] at (0,0) {\includegraphics[height=45mm]{img/capa_livro}};
+\node[painel,text width=9.6cm] at (4.2,-.1) {AHO, Alfred V.; LAM, Monica S.; SETHI, Ravi; ULLMAN, Jeffrey D. \textbf{Compiladores}: princípios, técnicas e ferramentas. 2.\ ed. São Paulo: Pearson Addison-Wesley, 2008.\\[4mm]
+  {\scriptsize\color{cinza}Livro usado como base do seminário (capítulo 4). As gramáticas e os exemplos seguem a notação do livro.}\\[8mm]
+  {\LARGE\bfseries\color{black}Perguntas?}\\[2mm]
+  {\color{acento}\rule{13mm}{.8mm}}};
+\end{tikzpicture}
+\end{frame}
