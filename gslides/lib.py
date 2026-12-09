@@ -26,6 +26,17 @@ FONTE = "Arial"
 MONO = "Courier New"
 RODAPE = "Seminário de Compiladores · Análise sintática"
 
+# Quem apresenta cada parte (aparece na abertura da parte).
+APRESENTA = {
+    1: "João Marcello Machado Braz",
+    2: "Maria Rita Lustosa da Silva Nascimento",
+    3: "Olímpio de Carvalho Andrade",
+    4: "Pedro Gabryel Araújo do Nascimento",
+    5: "Francisco Tiago Freitas Lima",
+    6: "Vinícius Magalhães Dias",
+    7: "Wellyson dos Santos Silva",
+}
+
 COR = {
     "tinta": "000000", "cinza": "595959", "claro": "E0E0E0", "dim": "F2F2F2", "borda": "9F9F9F",
     "acento": "0031A9", "verm": "A60000", "verde": "006800", "laranja": "884900", "azul": "005E8B",
@@ -587,7 +598,7 @@ class Deck:
         self.quadros.append(q)
         return q
 
-    def abertura(self, n, titulo, topicos, apresenta="A decidir"):
+    def abertura(self, n, titulo, topicos, apresenta=None):
         """Abertura de parte. Define também a linha "Parte n · título" dos quadros seguintes."""
         limpo = re.sub(r"<[^>]+>", "", titulo)
         self.parte = f"Parte {n} · {limpo}"
@@ -596,7 +607,7 @@ class Deck:
         h = q.texto(90, 280, 760, titulo, tam=34, b=True, esp=1.0)
         q.caixa(90, 280 + h + 22, 130, 8, borda=None, fundo="acento", raio=0)
         q.texto(90, 280 + h + 76, 760, "Apresentação", tam=13, cor="cinza")
-        q.texto(90, 280 + h + 102, 760, apresenta, tam=17, b=True)
+        q.texto(90, 280 + h + 102, 760, apresenta or APRESENTA.get(n, "A decidir"), tam=17, b=True)
         ps = [{"t": "Nesta parte", "b": True, "cor": "acento", "tam": 16, "depois": 12}] + \
              [{"t": t, "marc": "•", "depois": 9} for t in topicos]
         alt = altura_texto(ps, 530 - 44, 16, 1.1, 9) + 60

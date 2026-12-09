@@ -227,8 +227,8 @@ def monta(d):
     regra(75, "2. <i>Reduce</i>", T("Se {A → α •} está em {I_i}: ACTION[{i}, {a}] = <i>reduce</i> {A → α} para todo "
                                     "{a} em <b>FOLLOW({A})</b>."), "fcinza", 1)
     regra(210, "3. <i>Accept</i>", T("Se {S′ → S •} está em {I_i}: ACTION[{i}, $] = <i>accept</i>."), "fverde", 2)
-    regra(310, "4. GOTO", T("Se GOTO({I_i}, {A}) = {I_j}, com {A} não-terminal: GOTO[{i}, {A}] = {j}."), "fcinza", 3)
-    q.texto(X, Y + 468, 680, "Célula com duas ações: a gramática não é SLR(1).", tam=15, cor="verm", passo=3)
+    regra(310, "4. GOTO", T("Se GOTO({I_i}, {A}) = {I_j}, com {A} não-terminal: GOTO[{i}, {A}] = {j}."), "fcinza", 2)
+    q.texto(X, Y + 468, 680, "Célula com duas ações: a gramática não é SLR(1).", tam=15, cor="verm", passo=2)
 
     q.linha(X + 710, Y - 70, X + 710, Y + 500, cor="claro", esp=1.4)
     xr = X + 750
@@ -300,17 +300,14 @@ def monta(d):
         linhas.append([{"t": str(i + 1), "cor": "cinza"}, p, fm(s), fm(e), a])
     larg = [50, 140, 150, 230, 270]
     q.tabela(90, 255, larg, linhas, tam=15, alt=35, cab=1, grade=None, fundocab=None,
-             passos=[0] + [m[4] for m in mov], alinhs=["d", "e", "e", "d", "e"])
+             passos=[0] + [0 if m[4] <= 1 else 1 for m in mov], alinhs=["d", "e", "e", "d", "e"])
     q.linha(90, 291, 90 + sum(larg), 291, cor="cinza", esp=1.2)
 
     xr = 1041
     q.rot(xr, 255, 469, "Como cada linha é decidida", tam=17.5)
     q.texto(xr, 298, 469, [
-        T("<b>Linha 1:</b> ACTION[0, {id}] = s5."),
         T("<b>Linha 2:</b> ACTION[5, ∗] = r6. Sai o estado 5; fica o 0; GOTO[0, {F}] = 3."),
-        T("<b>Linha 4:</b> ACTION[2, ∗] = s7: transfere."),
-        T("<b>Linha 8:</b> ACTION[2, +] = r2: mesmo estado 2, outro <i>token</i>, outra ação."),
-        {"t": T("<b>Linha 13:</b> saem 3 estados (6, 9 e antes o 1); GOTO[0, {E}] = 1."), "depois": 22},
+        {"t": T("<b>Linha 8:</b> ACTION[2, +] = r2: mesmo estado 2, outro <i>token</i>, outra ação."), "depois": 22},
         {"t": "A coluna Símbolos é só para acompanhar: o analisador real guarda apenas os estados.", "cor": "cinza"}],
         tam=15, depois=11)
 
@@ -334,31 +331,6 @@ def monta(d):
             borda="verm", fundo="fverm", tam=15, alinh="e", margem=12, raio=5, esp=1.3)
     q.nota(X, Y + 315, 1420, [
         {"t": "Origem do conflito", "b": True, "cor": "acento", "tam": 17.5},
-        T("FOLLOW({R}) contém = porque existe {S ⇒ L = R ⇒ ∗R = R}. Mas, no estado 2, a pilha tem só {L}: reduzir "
-          "daria a forma {R} = ⋯, que nunca aparece em uma derivação. FOLLOW junta todos os contextos de {R} em um "
-          "conjunto só; o estado 2 precisava saber que, <b>neste</b> contexto, depois de {R} só pode vir $. Guardar "
-          "esse contexto dentro do estado é a ideia do LR(1), na Parte 6.")])
-
-    # ------------------------------------------------------------------ prefixos viáveis
-    q = d.quadro("Prefixos viáveis")
-    X, Y = 90, 352
-    q.texto(X, 262, 1400, "<b><acento>Prefixo viável</acento></b>   Um prefixo de uma forma sentencial à direita que "
-            "pode aparecer na pilha: ele nunca passa do fim do <i>handle</i>.", tam=17.5)
-    q.texto(X, Y + 2, 1400, T("Exemplo: {E} ⇒<sup>∗</sup> {F ∗ id ⇒ (E) ∗ id}. Na forma sentencial {(E) ∗ id}, o "
-                              "<i>handle</i> é {(E)}."), tam=15, cor="cinza")
-    q.tabela(X + 40, Y + 115, [90] * 5, [["(", "<i>E</i>", ")", "∗", "<b>id</b>"]], tam=21.5, alt=70, cab=0,
-             grade="tudo")
-    q.poli([(X + 40, Y + 105), (X + 40, Y + 95), (X + 310, Y + 95), (X + 310, Y + 105)], cor="verm", esp=1.7)
-    q.texto(X + 40, Y + 62, 270, "<b><i>handle</i></b>", tam=15, cor="verm", alinh="c", h=28, vert="m")
-    q.texto(X + 40, Y + 198, 400, "pilha cresce para a direita", tam=15, cor="cinza", h=28, vert="m")
-    for i, (p, t, c) in enumerate([("(", "viável", "verde"), ("(E", "viável", "verde"),
-                                   ("(E)", "viável: o <i>handle</i> está completo no topo", "verde"),
-                                   ("(E) ∗", "não é viável: passou do fim do <i>handle</i>", "verm")]):
-        y = Y + 75 + 45 * i - 17
-        q.texto(X + 600, y, 180, fm(p), tam=17.5, h=34, vert="m")
-        q.texto(X + 800, y, 600, t, tam=15, cor=c, b=True, h=34, vert="m")
-    q.nota(X, Y + 285, 1400, [
-        {"t": "Teorema", "b": True, "cor": "acento", "tam": 17.5},
-        "O autômato LR(0) reconhece exatamente os prefixos viáveis. O estado alcançado depois de ler um prefixo "
-        "viável contém os <b>itens válidos</b> para ele: se algum tem o ponto no fim, pode ser hora de reduzir; "
-        "senão, <i>shift</i>."])
+        T("FOLLOW({R}) contém = por causa de {S ⇒ L = R ⇒ ∗R = R}. Mas, no estado 2, a pilha tem só {L}, e ali "
+          "depois de {R} só pode vir $. O FOLLOW mistura todos os contextos de {R}; guardar o contexto dentro do "
+          "estado é a ideia do LR(1), na Parte 6.")])

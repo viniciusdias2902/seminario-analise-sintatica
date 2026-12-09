@@ -172,7 +172,6 @@
 \regra{-.75}{2. \textit{Reduce}}{Se $A \pra \alpha \pto$ está em $I_i$: ACTION[$i$, $a$] $=$ \textit{reduce} $A \pra \alpha$ para todo $a$ em \textbf{FOLLOW($A$)}.}{cinzaclaro!55}
 \onslide<3->
 \regra{-2.1}{3. \textit{Accept}}{Se $S' \pra S \pto$ está em $I_i$: ACTION[$i$, \$] $=$ \textit{accept}.}{cverde!14}
-\onslide<4->
 \regra{-3.1}{4. GOTO}{Se GOTO($I_i$, $A$) $= I_j$, com $A$ não-terminal: GOTO[$i$, $A$] $= j$.}{cinzaclaro!55}
 \node[painel,font=\scriptsize,text=vermelho,text width=6.6cm] at (0,-4.72) {Célula com duas ações: a gramática não é SLR(1).};
 
@@ -253,17 +252,17 @@ vazio\enspace erro de sintaxe}
 \onslide<1->1 & 0 & & $\id * \id + \id\,\$$ & \sh{5}\\
 \onslide<1->2 & 0 5 & $\id$ & $* \id + \id\,\$$ & \rdz{F \pra \id}\\
 \onslide<1->3 & 0 3 & $F$ & $* \id + \id\,\$$ & \rdz{T \pra F}\\
-\onslide<2->4 & 0 2 & $T$ & $* \id + \id\,\$$ & \sh{7}\\
-\onslide<2->5 & 0 2 7 & $T\,*$ & $\id + \id\,\$$ & \sh{5}\\
-\onslide<2->6 & 0 2 7 5 & $T * \id$ & $+ \id\,\$$ & \rdz{F \pra \id}\\
-\onslide<2->7 & 0 2 7 10 & $T * F$ & $+ \id\,\$$ & \rdz{T \pra T * F}\\
-\onslide<3->8 & 0 2 & $T$ & $+ \id\,\$$ & \rdz{E \pra T}\\
-\onslide<3->9 & 0 1 & $E$ & $+ \id\,\$$ & \sh{6}\\
-\onslide<4->10 & 0 1 6 & $E\,+$ & $\id\,\$$ & \sh{5}\\
-\onslide<4->11 & 0 1 6 5 & $E + \id$ & $\$$ & \rdz{F \pra \id}\\
-\onslide<4->12 & 0 1 6 3 & $E + F$ & $\$$ & \rdz{T \pra F}\\
-\onslide<4->13 & 0 1 6 9 & $E + T$ & $\$$ & \rdz{E \pra E + T}\\
-\onslide<5->14 & 0 1 & $E$ & $\$$ & \textcolor{cverde}{\textbf{aceita}}\\
+\onslide<1->4 & 0 2 & $T$ & $* \id + \id\,\$$ & \sh{7}\\
+\onslide<1->5 & 0 2 7 & $T\,*$ & $\id + \id\,\$$ & \sh{5}\\
+\onslide<1->6 & 0 2 7 5 & $T * \id$ & $+ \id\,\$$ & \rdz{F \pra \id}\\
+\onslide<1->7 & 0 2 7 10 & $T * F$ & $+ \id\,\$$ & \rdz{T \pra T * F}\\
+\onslide<2->8 & 0 2 & $T$ & $+ \id\,\$$ & \rdz{E \pra T}\\
+\onslide<2->9 & 0 1 & $E$ & $+ \id\,\$$ & \sh{6}\\
+\onslide<2->10 & 0 1 6 & $E\,+$ & $\id\,\$$ & \sh{5}\\
+\onslide<2->11 & 0 1 6 5 & $E + \id$ & $\$$ & \rdz{F \pra \id}\\
+\onslide<2->12 & 0 1 6 3 & $E + F$ & $\$$ & \rdz{T \pra F}\\
+\onslide<2->13 & 0 1 6 9 & $E + T$ & $\$$ & \rdz{E \pra E + T}\\
+\onslide<2->14 & 0 1 & $E$ & $\$$ & \textcolor{cverde}{\textbf{aceita}}\\
 \onslide<1->
 \end{tabular}}
 \end{column}
@@ -272,11 +271,8 @@ vazio\enspace erro de sintaxe}
 
 \vspace{1mm}
 {\scriptsize
-\textbf{Linha 1:} ACTION[0, $\id$] $=$ s5.\\[1.2mm]
 \textbf{Linha 2:} ACTION[5, $*$] $=$ r6. Sai o estado 5; fica o 0; GOTO[0, $F$] $= 3$.\\[1.2mm]
-\textbf{Linha 4:} ACTION[2, $*$] $=$ s7: transfere.\\[1.2mm]
-\textbf{Linha 8:} ACTION[2, $+$] $=$ r2: mesmo estado 2, outro \textit{token}, outra ação.\\[1.2mm]
-\textbf{Linha 13:} saem 3 estados (6, 9 e antes o 1); GOTO[0, $E$] $= 1$.\\[2.5mm]
+\textbf{Linha 8:} ACTION[2, $+$] $=$ r2: mesmo estado 2, outro \textit{token}, outra ação.\\[2.5mm]
 {\color{cinza}A coluna Símbolos é só para acompanhar: o analisador real guarda apenas os estados.}}
 \end{column}
 \end{columns}
@@ -300,32 +296,6 @@ vazio\enspace erro de sintaxe}
 \draw[seta] ([yshift=2mm]I2.east)--(9.25,-.1); \draw[seta] ([yshift=-2mm]I2.east)--(9.25,-1.8);
 \node[fill=vermelho!12,draw=vermelho,line width=.8pt,rounded corners=2pt,anchor=north west,inner sep=1.5mm,text width=4.0cm,align=left,font=\scriptsize] at (4.9,-1.85) {\textbf{\color{vermelho}Conflito \textit{shift/reduce}} na célula ACTION[2, $=$].};
 \node[nota,text width=13.4cm,anchor=north west] at (0,-3.15) {{\bfseries\color{acento}Origem do conflito}\\[.4mm]
-  {\scriptsize FOLLOW($R$) contém $=$ porque existe $S \Pra L = R \Pra *R = R$. Mas, no estado 2, a pilha tem só $L$: reduzir daria a forma $R = \cdots$, que nunca aparece em uma derivação. FOLLOW junta todos os contextos de $R$ em um conjunto só; o estado 2 precisava saber que, \textbf{neste} contexto, depois de $R$ só pode vir \$. Guardar esse contexto dentro do estado é a ideia do LR(1), na Parte 6.}};
-\end{tikzpicture}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-% Seção 4.6.5 (prefixos viáveis).
-
-\begin{frame}[fragile]{Prefixos viáveis}
-\framesubtitle{\partenome}
-\centering
-\begin{tikzpicture}[font=\footnotesize]
-\node[painel,text width=13.8cm] at (0,.9) {\rot{Prefixo viável}\enspace Um prefixo de uma forma sentencial à direita que pode aparecer na pilha: ele nunca passa do fim do \textit{handle}.};
-\node[painel,font=\scriptsize,text=cinza] at (0,-.05) {Exemplo: $E \stackrel{*}{\Pra} F * \id \Pra (E) * \id$. Na forma sentencial $(E) * \id$, o \textit{handle} é $(E)$.};
-% fita
-\foreach \t [count=\i from 0] in {{(},E,{)},*,\id} {\draw[cinza,line width=.8pt] (.4+\i*.9,-1.85) rectangle ++(.9,.7); \node[font=\normalsize] at (.4+\i*.9+.45,-1.5) {$\t$};}
-\draw[vermelho,line width=1pt] (.4,-1.05)--(.4,-.95)--(3.1,-.95)--(3.1,-1.05);
-\node[font=\scriptsize\bfseries,text=vermelho,anchor=south] at (1.75,-.95) {\textit{handle}};
-% prefixos
-\newcommand{\pref}[4]{\node[anchor=west,inner sep=0pt] at (6.0,#1) {#2};
-  \node[anchor=west,inner sep=0pt,font=\scriptsize\bfseries,text=#4] at (8.0,#1) {#3};}
-\pref{-.75}{$($}{viável}{cverde}
-\pref{-1.2}{$(E$}{viável}{cverde}
-\pref{-1.65}{$(E)$}{viável: o \textit{handle} está completo no topo}{cverde}
-\pref{-2.1}{$(E)\,*$}{não é viável: passou do fim do \textit{handle}}{vermelho}
-\node[font=\scriptsize,text=cinza,anchor=west,inner sep=0pt] at (.4,-2.25) {pilha cresce para a direita};
-
-\node[nota,text width=13.6cm,anchor=north west] at (0,-2.85) {{\bfseries\color{acento}Teorema}\\[.4mm]{\scriptsize O autômato LR(0) reconhece exatamente os prefixos viáveis. O estado alcançado depois de ler um prefixo viável contém os \textbf{itens válidos} para ele: se algum tem o ponto no fim, pode ser hora de reduzir; senão, \textit{shift}.}};
+  {\scriptsize FOLLOW($R$) contém $=$ por causa de $S \Pra L = R \Pra *R = R$. Mas, no estado 2, a pilha tem só $L$, e ali depois de $R$ só pode vir \$. O FOLLOW mistura todos os contextos de $R$; guardar o contexto dentro do estado é a ideia do LR(1), na Parte 6.}};
 \end{tikzpicture}
 \end{frame}
