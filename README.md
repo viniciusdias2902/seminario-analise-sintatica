@@ -55,7 +55,7 @@ só é necessária para a pasta `gslides/`.
 sh slides/compilar.sh
 ```
 
-O resultado é `slides/slides.pdf` (75 quadros, 149 páginas: cada clique é uma página).
+O resultado é `slides/slides.pdf` (75 quadros, 147 páginas: cada clique é uma página).
 
 - `slides/slides.tex`: preâmbulo, capa, roteiro e mapa dos métodos. Os nomes do grupo e quem apresenta cada parte
   ficam no começo do arquivo (`\nomeum`, `\apresentaum` etc.).

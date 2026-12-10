@@ -262,9 +262,9 @@ def monta(d):
           it([f"<i>C</i> → <i>c</i> {PT} <i>C</i>, {c_d}"], [f"<i>C</i> → {PT} <i>cC</i>, {c_d}", f"<i>C</i> → {PT} <i>d</i>, {c_d}"]),
           it([f"<i>C</i> → <i>c</i> {PT} <i>C</i>, $"], [f"<i>C</i> → {PT} <i>cC</i>, $", f"<i>C</i> → {PT} <i>d</i>, $"]),
           it([f"<i>C</i> → <i>c</i> {PT} <i>C</i>, {c_d_f}"],
-             [f"<i>C</i> → {PT} <i>cC</i>, {c_d_f}", f"<i>C</i> → {PT} <i>d</i>, {c_d_f}"]), 3, 1)
+             [f"<i>C</i> → {PT} <i>cC</i>, {c_d_f}", f"<i>C</i> → {PT} <i>d</i>, {c_d_f}"]), 3, 0)
     fusao(-2.65, 8, 9, 89, "roxo", f"<i>C</i> → <i>cC</i> {PT}, {c_d}", f"<i>C</i> → <i>cC</i> {PT}, $",
-          f"<i>C</i> → <i>cC</i> {PT}, {c_d_f}", 1, 2)
+          f"<i>C</i> → <i>cC</i> {PT}, {c_d_f}", 1, 0)
     y = Y - 60
     y += q.rot(X + 960, y, 456, "O procedimento", tam=17.5) + 8
     q.lista(X + 960, y, 456, [
@@ -355,12 +355,8 @@ def monta(d):
         ("rot", "Compactação das tabelas"),
         ("t", [{"t": "Uma linguagem real gera centenas de estados e uma ACTION com dezenas de milhares de células, "
                      "quase todas vazias ou repetidas.", "depois": 14},
-               "<b>1. Linhas iguais.</b> Estados com a mesma linha de ACTION apontam para uma única cópia.",
-               "<b>2. Listas de pares.</b> Cada linha vira uma lista (símbolo, ação), com um caso padrão no fim.",
-               "<b>3. Redução padrão.</b> As células de erro de uma linha com reduções viram a redução mais comum; "
-               "o erro ainda é detectado antes do próximo <i>shift</i>."], {"depois": 10}),
-        ("esp", 26),
-        ("t", "A GOTO é compactada por coluna, em listas de pares (estado atual, próximo estado).", {"cor": "cinza"})])
+               "Linhas iguais de ACTION compartilham uma única cópia, e cada linha vira uma lista de pares "
+               "(símbolo, ação) com uma ação padrão no fim."], {"depois": 10})])
 
     # ------------------------------------------------------------------ Comparação entre SLR, LALR e LR(1)
     q = d.quadro("Comparação entre SLR, LALR e LR(1)")

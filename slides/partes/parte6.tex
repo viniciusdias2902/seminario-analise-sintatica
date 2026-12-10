@@ -205,11 +205,8 @@ No SLR, as duas linhas teriam r3 nas três colunas, pois FOLLOW($C$) $= \{c,\ d,
   \node[font=\normalsize\bfseries,text=cinza] at ($(a.east)!.5!(b.west)$) {$+$};
   \draw[seta] (b.east)--(b.east -| c.west);}
 \fusao{.3}{4}{7}{47}{claranja}{$C \pra d \pto,\ c/d$}{$C \pra d \pto,\ \$$}{$C \pra d \pto,\ c/d/\$$}
-\onslide<2->
 \fusao{-.85}{3}{6}{36}{cverde}{$C \pra c \pto C,\ c/d$\\ \nk{$C \pra \pto cC,\ c/d$}\\ \nk{$C \pra \pto d,\ c/d$}}{$C \pra c \pto C,\ \$$\\ \nk{$C \pra \pto cC,\ \$$}\\ \nk{$C \pra \pto d,\ \$$}}{$C \pra c \pto C,\ c/d/\$$\\ \nk{$C \pra \pto cC,\ c/d/\$$}\\ \nk{$C \pra \pto d,\ c/d/\$$}}
-\onslide<3->
 \fusao{-2.65}{8}{9}{89}{croxo}{$C \pra cC \pto,\ c/d$}{$C \pra cC \pto,\ \$$}{$C \pra cC \pto,\ c/d/\$$}
-\onslide<1->
 \node[painel,text width=4.6cm] at (9.6,.6) {\rot{O procedimento}\\[1mm]
   {\scriptsize 1. Construa os conjuntos de itens LR(1).\\[.8mm]
   2. Agrupe os que têm o mesmo \textbf{núcleo} (os mesmos itens, ignorando os \textit{lookaheads}).\\[.8mm]
@@ -318,12 +315,7 @@ No SLR, as duas linhas teriam r3 nas três colunas, pois FOLLOW($C$) $= \{c,\ d,
 
 \vspace{1mm}
 {\scriptsize Uma linguagem real gera centenas de estados e uma ACTION com dezenas de milhares de células, quase todas vazias ou repetidas.\\[1.5mm]
-\textbf{1. Linhas iguais.} Estados com a mesma linha de ACTION apontam para uma única cópia.\\[1mm]
-\textbf{2. Listas de pares.} Cada linha vira uma lista (símbolo, ação), com um caso padrão no fim.\\[1mm]
-\textbf{3. Redução padrão.} As células de erro de uma linha com reduções viram a redução mais comum; o erro ainda é detectado antes do próximo \textit{shift}.\par}
-
-\vspace{2.5mm}
-{\scriptsize\color{cinza}A GOTO é compactada por coluna, em listas de pares (estado atual, próximo estado).\par}
+Linhas iguais de ACTION compartilham uma única cópia, e cada linha vira uma lista de pares (símbolo, ação) com uma ação padrão no fim.\par}
 \end{column}
 \end{columns}
 \end{frame}
